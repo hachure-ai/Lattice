@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="lattice-lockup-dark.svg">
-    <img src="lattice-lockup.svg" alt="Lattice" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/lattice-lockup-dark.svg">
+    <img src="docs/lattice-lockup.svg" alt="Lattice" width="420">
   </picture>
 </p>
 
