@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="lattice-lockup-dark.svg">
+    <img src="lattice-lockup.svg" alt="Lattice" width="420">
+  </picture>
+</p>
+
 # Lattice
 
 Developed by **Nanjing University & Hachure-AI**.
