@@ -99,8 +99,8 @@ class DiscreteTimeSurvival(BaseEstimator):
                 raise ValueError("n_time_bins must be a positive integer")
             if n_bins >= len(times):
                 return np.unique(times)
-            levels = np.linspace(1 / n_bins, 1, n_bins)
-            return np.unique(np.quantile(times, levels, method="inverted_cdf"))
+            ranks = (np.arange(1, n_bins + 1) * len(times) - 1) // n_bins
+            return np.unique(np.partition(times, ranks)[ranks])
         if np.iscomplexobj(self.time_grid):
             raise ValueError("time_grid must contain real values")
         grid = np.array(self.time_grid, dtype=float, copy=True)
