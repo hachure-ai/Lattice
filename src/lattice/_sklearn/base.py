@@ -20,6 +20,8 @@ from sklearn.utils.validation import check_is_fitted
 
 from lattice import InferenceConfig
 
+from .sklearn_utils import _num_samples, validate_data
+
 
 MODEL_IMPLEMENTATIONS = {
     "lattice_fourier_hybrid_attn-res-interleave": ("_model_interleave", "LatticeInterleave"),
@@ -389,6 +391,70 @@ class LatticeBaseEstimator(BaseEstimator):
         if hasattr(generator, "iter_transform"):
             return generator.iter_transform(X, mode, feature_mask)
         return generator.transform(X, mode=mode, feature_mask=feature_mask).items()
+
+    def get_embeddings(self, X, *, per_member: bool = False) -> np.ndarray:
+        """Return context-conditioned row embeddings for query samples.
+
+        The classifier and regressor use their fitted preprocessing, ensemble
+        views and labeled context to compute representations after the row
+        interaction stage, before the final in-context prediction stage. Use
+        held-out queries when evaluating a downstream model that uses these
+        representations.
+
+        By default the output has shape ``(n_samples, n_members * embedding_dim)``
+        with the member embeddings concatenated. With ``per_member=True`` the
+        output has shape ``(n_samples, n_members, embedding_dim)``. The member
+        order and coordinate system belong to this fitted estimator.
+        """
+        from .adaptive_batching import predict
+
+        check_is_fitted(self)
+        X = validate_data(self, X, reset=False, skip_check_array=True)
+        if _num_samples(X) == 0:
+            raise ValueError("get_embeddings requires at least one query row")
+        cached = getattr(self, "model_kv_cache_", None) is not None
+        if not cached and getattr(self.ensemble_generator_, "X_", None) is None:
+            raise RuntimeError("Row embeddings require a fitted context or KV cache")
+
+        old_threads = torch.get_num_threads()
+        old_cache = self.model_._cache
+        if self.n_jobs is not None:
+            cores = os.cpu_count() or 1
+            threads = (
+                min(cores, self.n_jobs)
+                if self.n_jobs > 0
+                else max(1, cores + 1 + self.n_jobs)
+            )
+            torch.set_num_threads(threads)
+
+        outputs = []
+        try:
+            self._move_cache_to_device(for_inference=True)
+            encoded = self.X_encoder_.transform(X)
+            for key, values in self._ensemble_data(encoded, mode="test" if cached else "both"):
+                shuffles = (
+                    self.ensemble_generator_.feature_shuffles_[key]
+                    if not cached and self.model_.max_classes > 0
+                    else None
+                )
+                outputs.append(
+                    predict(
+                        self,
+                        values[0],
+                        y=None if cached else values[1],
+                        shuffles=shuffles,
+                        masks=self._ensemble_cat_masks(key),
+                        cache=self.model_kv_cache_[key] if cached else None,
+                        return_row_embeddings=True,
+                    )
+                )
+        finally:
+            self.model_._cache = old_cache
+            if self.n_jobs is not None:
+                torch.set_num_threads(old_threads)
+
+        embeddings = np.concatenate(outputs, axis=0).transpose(1, 0, 2)
+        return embeddings if per_member else embeddings.reshape(len(embeddings), -1)
 
     def _ensemble_cat_masks(self, key, feature_mask=None):
         # Base LatticeModel does not consume the mask. Do not change its legacy calls.

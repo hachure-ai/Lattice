@@ -208,6 +208,7 @@ def _predict_members(
     *,
     staged_cache=None,
     return_tensor=False,
+    return_row_embeddings=False,
 ):
     """A function boundary releases device tensors before the OOM retry."""
     support = 0 if y is None else y.shape[1]
@@ -252,7 +253,17 @@ def _predict_members(
                 softmax_temperature=estimator.softmax_temperature_,
             )
         with estimator._amp_context():
-            if regression:
+            if return_row_embeddings:
+                if staged is None:
+                    output = estimator.model_._inference_forward(
+                        X=features, y_train=target, feature_shuffles=shuffles,
+                        return_row_embeddings=True, **kwargs,
+                    )
+                else:
+                    output = estimator.model_.forward_with_cache(
+                        X_test=features, cache=staged, return_row_embeddings=True, **kwargs,
+                    )
+            elif regression:
                 if return_tensor and staged is None:
                     output = estimator.model_._inference_forward(
                         X=features, y_train=target, **kwargs
@@ -300,7 +311,8 @@ def _predict_members(
 
 
 def predict(
-    estimator, X, y=None, shuffles=None, masks=None, cache=None, *, return_tensor=False
+    estimator, X, y=None, shuffles=None, masks=None, cache=None, *,
+    return_tensor=False, return_row_embeddings=False,
 ):
     support = y.shape[1] if y is not None else cache.train_shape[1]
     query = X.shape[1] - (support if cache is None else 0)
@@ -347,6 +359,7 @@ def predict(
                                     cache,
                                     staged_cache=staged,
                                     return_tensor=return_tensor,
+                                    return_row_embeddings=return_row_embeddings,
                                 )
                             )
                             offset = end
@@ -366,6 +379,7 @@ def predict(
                     rows,
                     cache,
                     return_tensor=return_tensor,
+                    return_row_embeddings=return_row_embeddings,
                 )
             )
             offset = end
