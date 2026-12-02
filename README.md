@@ -14,18 +14,22 @@
   <a href="https://arxiv.org/abs/2612.02229"><strong>Paper</strong></a> &nbsp;&middot;&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;&middot;&nbsp;
   <a href="#results">Results</a> &nbsp;&middot;&nbsp;
-  <a href="#checkpoints">Checkpoints</a>
+  <a href="#checkpoints">Checkpoints</a> &nbsp;&middot;&nbsp;
+  <a href="https://github.com/hachure-ai/Lattice-MT">Lattice-MT</a>
 </p>
 
 Lattice is a family of tabular foundation models for in-context prediction
-without fine-tuning. Its scikit-learn-style classifiers and regressors work
-with NumPy arrays and pandas DataFrames, including mixed numeric and
-categorical features and missing values.
+without fine-tuning. This repository provides scikit-learn-style classifiers
+and regressors for single-target prediction with NumPy arrays and pandas
+DataFrames, including mixed numeric and categorical features and missing values.
+
+Use [Lattice-MT](https://github.com/hachure-ai/Lattice-MT) to predict multiple
+targets jointly from the same feature table, including classification and
+regression targets in a single call.
 
 The paper evaluates Lattice on TabArena, TALENT, BeyondArena, and TabBench-Bio.
-It also introduces **Lattice-MT** for native multi-output prediction and the
-**Predictive Harness**, which maps problems across domains to a common
-context-query prediction interface.
+It also introduces the **Predictive Harness**, which maps problems across
+domains to a common context-query prediction interface.
 
 ## Results
 
@@ -47,6 +51,9 @@ Each benchmark uses its own rating scale.
 ## Quick start
 
 ### Installation
+
+Download the wheel from [GitHub Releases](https://github.com/hachure-ai/Lattice/releases)
+or install from a source checkout.
 
 ```bash
 git clone https://github.com/hachure-ai/Lattice.git
