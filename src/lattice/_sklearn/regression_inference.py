@@ -10,14 +10,20 @@ import torch
 from .adaptive_batching import predict
 
 
+def restore_member_quantiles(quantiles, signs, scale, mean):
+    """Return sorted member quantiles in original target units."""
+    quantiles = quantiles.float()
+    if signs is not None:
+        quantiles = (
+            quantiles * torch.as_tensor(signs, device=quantiles.device)[:, None, None]
+        )
+    quantiles = quantiles * float(scale) + float(mean)
+    return quantiles.sort(dim=-1).values
+
+
 def aggregate_quantiles(quantiles, signs, scale, mean):
     """Invert each member's target transform, then sort and trim like SDM."""
-    quantiles = quantiles.float()
-    quantiles = (
-        quantiles * torch.as_tensor(signs, device=quantiles.device)[:, None, None]
-    )
-    quantiles = quantiles * float(scale) + float(mean)
-    quantiles = quantiles.sort(dim=-1).values
+    quantiles = restore_member_quantiles(quantiles, signs, scale, mean)
     cut = int(0.2 * len(quantiles))
     if cut:
         quantiles = quantiles.sort(dim=0).values[cut:-cut]
