@@ -47,6 +47,7 @@ test = [
     "pandas",
     "pytest",
 ]
+text = ["pandas"]
 all = [
     "lattice[test]",
 ]
