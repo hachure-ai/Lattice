@@ -98,16 +98,6 @@ The links below point to the `v1.0.1` revision used by the estimators.
 
 Architecture details are stored in each checkpoint.
 
-<details>
-<summary>How Hub downloads are counted</summary>
-
-When fetching a Hub checkpoint, Lattice also requests `config.json` so the Hub
-can count the request. These counts include HTTP HEAD requests and are not
-unique users or guaranteed completed checkpoint downloads. Older Lattice
-versions, direct checkpoint downloads, and local files may not be counted.
-
-</details>
-
 ## Inference options
 
 Pass `device="cpu"` to force CPU inference, `n_estimators=...` to change the
