@@ -1,34 +1,35 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/lattice-lockup-dark.svg">
-    <img src="docs/lattice-lockup.svg" alt="Lattice" width="420">
+    <img src="docs/lattice-lockup.svg" alt="Lattice" width="360">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://arxiv.org/abs/2612.02229">Paper</a> &middot;
-  <a href="https://huggingface.co/hachure-ai/Lattice">Lattice weights</a> &middot;
-  <a href="https://huggingface.co/hachure-ai/Lattice-tiny">Lattice-tiny weights</a>
+  <strong>From Tabular Foundation Models to General-Purpose Predictive Systems</strong><br>
+  Nanjing University &amp; Lattice Team
 </p>
 
-Lattice is a family of tabular foundation models that learn from labeled
-examples in context, without fine-tuning. This repository provides
-scikit-learn-style classifiers and regressors for NumPy arrays and pandas
-DataFrames, with support for mixed numeric and categorical features and
-missing values. Each model size has dedicated classification and regression
-checkpoints.
+<p align="center">
+  <a href="https://arxiv.org/abs/2612.02229"><strong>Paper</strong></a> &nbsp;&middot;&nbsp;
+  <a href="#quick-start">Quick start</a> &nbsp;&middot;&nbsp;
+  <a href="#results">Results</a> &nbsp;&middot;&nbsp;
+  <a href="#checkpoints">Checkpoints</a>
+</p>
 
-The paper, *Lattice: From Tabular Foundation Models to General-Purpose
-Predictive Systems*, evaluates Lattice on TabArena, TALENT, BeyondArena, and
-TabBench-Bio. It also introduces Lattice-MT for native multi-output prediction
-and the Predictive Harness, which maps problems across domains to a common
+Lattice is a family of tabular foundation models for in-context prediction
+without fine-tuning. Its scikit-learn-style classifiers and regressors work
+with NumPy arrays and pandas DataFrames, including mixed numeric and
+categorical features and missing values.
+
+The paper evaluates Lattice on TabArena, TALENT, BeyondArena, and TabBench-Bio.
+It also introduces **Lattice-MT** for native multi-output prediction and the
+**Predictive Harness**, which maps problems across domains to a common
 context-query prediction interface.
 
-Developed by **Nanjing University & Hachure-AI**.
+## Results
 
-## Benchmark results
-
-![Lattice overview with TabArena and TALENT performance plots and six predictive applications](docs/lattice-overview.png)
+[![Lattice overview with TabArena and TALENT performance plots and six predictive applications](docs/lattice-overview.png)](docs/lattice-overview.png)
 
 *Figure 1 compares overall Elo with inference time on TabArena and with
 checkpoint size on TALENT (top), and shows six applications of the Predictive
@@ -43,7 +44,9 @@ Harness (bottom).*
 Overall Elo from [Table 1 of the paper](https://arxiv.org/html/2612.02229v1#S4.T1).
 Each benchmark uses its own rating scale.
 
-## Installation
+## Quick start
+
+### Installation
 
 ```bash
 git clone https://github.com/hachure-ai/Lattice.git
@@ -56,7 +59,7 @@ inference are supported. For GPU inference on Linux, install a CUDA build of
 PyTorch and run `pip install -e ".[fast]"` to include Triton. The CUDA
 benchmarks used PyTorch 2.14.1+cu130 and Triton 3.8.0.
 
-## Quick start
+### Classification and regression
 
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
@@ -90,15 +93,20 @@ The links below point to the `v1.0.1` revision used by the estimators.
 
 | Model | Parameters | `model_size` | Classification | Regression |
 | --- | ---: | --- | --- | --- |
-| Lattice | ~38M | `"default"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/reg.ckpt) |
-| Lattice-tiny | ~10M | `"tiny"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/reg.ckpt) |
+| [Lattice](https://huggingface.co/hachure-ai/Lattice) | ~38M | `"default"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/reg.ckpt) |
+| [Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | ~10M | `"tiny"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/reg.ckpt) |
 
 Architecture details are stored in each checkpoint.
+
+<details>
+<summary>How Hub downloads are counted</summary>
 
 When fetching a Hub checkpoint, Lattice also requests `config.json` so the Hub
 can count the request. These counts include HTTP HEAD requests and are not
 unique users or guaranteed completed checkpoint downloads. Older Lattice
 versions, direct checkpoint downloads, and local files may not be counted.
+
+</details>
 
 ## Inference options
 
@@ -115,7 +123,8 @@ does not fit.
 `clf.decision_function(X)` returns pre-softmax class scores (a signed 1-D score
 in the binary case) for attribution methods such as Shapley values.
 
-### CUDA acceleration
+<details>
+<summary>CUDA acceleration and environment variables</summary>
 
 On first use, the CUDA inference fast path compares Triton residual scores and
 scales against native PyTorch on the inference GPU. CUDA builds exposing
@@ -139,6 +148,8 @@ The following environment variables control CUDA inference.
 | `LATTICE_FASTPATH_KV` | `1` | `0`/`off` keeps a KV-cached fit on the eager encoder. Supported cached interleaved models also use fused Q/K and rotary embeddings under AMP. |
 | `LATTICE_FUSED` | `0` | `1` requests additional fusions on the uncached AMP path after a device self-test, including opt-in SwiGLU on the legacy path. The vectorized block input, Q/K and SwiGLU kernels use `LATTICE_FASTPATH`. |
 | `LATTICE_TEST_CHUNK_CELLS` | `2000000` | Cell budget (`rows x features`) of one cached test forward, the main prediction-time memory knob. |
+
+</details>
 
 ## Citation
 
