@@ -92,7 +92,9 @@ Declare categorical columns before fitting if `X` is a NumPy array:
 clf.categorical_indices = [2, 7]
 ```
 
-More examples live in [`examples/`](examples/).
+See the [permutation importance example](examples/05_permutation_importance.py)
+to measure the drop in held-out accuracy after shuffling each feature. More
+examples live in [`examples/`](examples/).
 
 ## Checkpoints
 
