@@ -30,6 +30,8 @@ regression targets in a single call.
 The paper evaluates Lattice on TabArena, TALENT, BeyondArena, and TabBench-Bio.
 It also introduces the **Predictive Harness**, which maps problems across
 domains to a common context-query prediction interface.
+The [black-box optimization example](examples/06_black_box_optimization.py)
+uses Lattice's regression quantiles to choose the next candidate to evaluate.
 
 ## Results
 
