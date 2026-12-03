@@ -1,4 +1,9 @@
-"""Select new evaluations from a candidate grid using Lattice as a surrogate.
+"""Run a minimal black-box optimization loop on a fixed candidate grid.
+
+Rank the remaining grid points by quantile-based expected improvement and
+evaluate one point per iteration. In the paper's full acquisition loop
+(Appendix C.6), acquisition-gradient ascent refines candidate coordinates
+before the next batch is selected.
 
     python examples/06_black_box_optimization.py
 """
