@@ -95,6 +95,8 @@ clf.categorical_indices = [2, 7]
 See the [permutation importance example](examples/05_permutation_importance.py)
 to measure the drop in held-out accuracy after shuffling each feature. More
 examples live in [`examples/`](examples/).
+The [grouped permutation example](examples/11_grouped_permutation_importance.py)
+shuffles related columns together.
 
 ## Checkpoints
 
