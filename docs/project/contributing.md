@@ -103,7 +103,7 @@ Two hosts are configured; either can be used on its own.
 
 1. sign in to [readthedocs.org](https://readthedocs.org/) with GitHub,
 2. *Add project* → *Import a repository* → `hachure-ai/Lattice`,
-3. keep the project slug `lattice-tab` so URLs and the badge match,
+3. keep the project slug `hachure-lattice` so URLs and the badge match,
 4. the build reads `.readthedocs.yaml`: Ubuntu 24.04, Python 3.12,
    `requirements-docs.txt`, `mkdocs.yml`,
 5. set the default branch and enable *Build pull requests* if you want previews.

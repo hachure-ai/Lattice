@@ -1,6 +1,6 @@
 site_name: Lattice
 site_description: Tabular foundation models for in-context classification and regression.
-site_url: https://lattice-tab.readthedocs.io/
+site_url: https://hachure-lattice.readthedocs.io/
 site_author: Si-Yang Liu, Hachure-AI, Nanjing University
 repo_url: https://github.com/hachure-ai/Lattice
 repo_name: hachure-ai/Lattice

@@ -28,7 +28,7 @@ pip install https://github.com/hachure-ai/Lattice/releases/download/v1.0.0/latti
 !!! note "PyPI status"
     The distribution name `lattice` is already taken on PyPI by an unrelated
     project, so the package is currently distributed as a wheel on GitHub Releases.
-    A PyPI release under the name `lattice-tab` is prepared in
+    A PyPI release under the name `hachure-lattice` is prepared in
     [Packaging and PyPI](../project/packaging.md); the import name stays `lattice`.
 
 ## Install from source

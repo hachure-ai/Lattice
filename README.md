@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://lattice-tab.readthedocs.io/en/latest/?badge=latest"><img src="https://readthedocs.org/projects/lattice-tab/badge/?version=latest" alt="Documentation status"></a>
+  <a href="https://hachure-lattice.readthedocs.io/en/latest/?badge=latest"><img src="https://readthedocs.org/projects/hachure-lattice/badge/?version=latest" alt="Documentation status"></a>
   <a href="https://arxiv.org/abs/2612.02229"><img src="https://img.shields.io/badge/arXiv-2612.02229-b31b1b" alt="arXiv 2612.02229"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-1f5b52" alt="Python 3.10+">
   <img src="https://img.shields.io/badge/PyTorch-2.9%2B-1f5b52" alt="PyTorch 2.9+">
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://lattice-tab.readthedocs.io/"><strong>Docs</strong></a> &nbsp;&middot;&nbsp;
+  <a href="https://hachure-lattice.readthedocs.io/"><strong>Docs</strong></a> &nbsp;&middot;&nbsp;
   <a href="https://arxiv.org/abs/2612.02229"><strong>Paper</strong></a> &nbsp;&middot;&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;&middot;&nbsp;
   <a href="#results">Results</a> &nbsp;&middot;&nbsp;

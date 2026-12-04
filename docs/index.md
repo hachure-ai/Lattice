@@ -12,7 +12,7 @@
     <img src="https://img.shields.io/badge/python-3.10%2B-1f5b52?style=flat-square" alt="Python 3.10+">
     <img src="https://img.shields.io/badge/PyTorch-2.9%2B-1f5b52?style=flat-square" alt="PyTorch 2.9+">
     <img src="https://img.shields.io/badge/license-Apache--2.0-1f5b52?style=flat-square" alt="Apache-2.0">
-    <a href="https://lattice-tab.readthedocs.io/en/latest/?badge=latest"><img src="https://readthedocs.org/projects/lattice-tab/badge/?version=latest" alt="Documentation status"></a>
+    <a href="https://hachure-lattice.readthedocs.io/en/latest/?badge=latest"><img src="https://readthedocs.org/projects/hachure-lattice/badge/?version=latest" alt="Documentation status"></a>
   </div>
   <div class="lattice-hero__actions">
     <a class="lattice-btn" href="getting-started/quickstart/">Quickstart</a>

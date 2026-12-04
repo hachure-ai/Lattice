@@ -29,7 +29,7 @@ on the large suites. See [Checkpoints](../getting-started/checkpoints.md).
 ## Why can't I `pip install lattice`?
 
 The PyPI name `lattice` belongs to an unrelated project. Install the release wheel
-today, or `lattice-tab` once it is published. The import name stays `lattice` either
+today, or `hachure-lattice` once it is published. The import name stays `lattice` either
 way. The full analysis is in [Packaging and PyPI](packaging.md).
 
 ## How do I run completely offline?
