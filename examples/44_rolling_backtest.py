@@ -32,8 +32,7 @@ def main():
     calendar = np.column_stack([np.sin(phase), np.cos(phase)])
     demand = 20 + 3 * calendar[:, 0] + 2 * calendar[:, 1] + rng.normal(0, 0.4, len(calendar))
     model = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     report = rolling_origin_backtest(
         CalendarForecaster(model), demand, known_covariates=calendar,
