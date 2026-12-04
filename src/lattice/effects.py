@@ -18,7 +18,7 @@ class FeatureEffects:
 
 def partial_dependence(
     predict, X, *, features, grid_values=None, grid_resolution: int = 20,
-    sample_weight=None, return_ice: bool = False,
+    sample_weight=None, return_ice: bool = False, cell_batch_size: int = 32,
 ) -> FeatureEffects:
     """Evaluate one or two numeric features on a grid of counterfactual values.
 
@@ -29,8 +29,9 @@ def partial_dependence(
     evenly spaced grid between the 5th and 95th feature percentiles.
 
     The average response has one dimension per feature. With ``return_ice``,
-    individual responses have a leading reference-row dimension. Each grid
-    cell evaluates a separate batch of ``len(X)`` rows.
+    individual responses have a leading reference-row dimension. Grid cells are
+    scored ``cell_batch_size`` at a time, so each prediction batch holds
+    ``cell_batch_size * len(X)`` counterfactual rows.
     """
     is_frame = hasattr(X, "columns") and hasattr(X, "iloc")
     data = X if is_frame else np.asarray(X, dtype=np.float64)
@@ -56,6 +57,11 @@ def partial_dependence(
         or grid_resolution < 2
     ):
         raise ValueError("grid_resolution must be an integer at least 2.")
+    if (
+        isinstance(cell_batch_size, bool) or not isinstance(cell_batch_size, Integral)
+        or cell_batch_size < 1
+    ):
+        raise ValueError("cell_batch_size must be a positive integer.")
     axes = []
     for index, feature in enumerate(selected):
         column = data[feature] if is_frame else data[:, feature]
@@ -90,17 +96,31 @@ def partial_dependence(
     shape = tuple(map(len, axes))
     average = np.empty(shape)
     individual = np.empty((len(data), *shape)) if return_ice else None
-    modified = data.copy()
-    for cell in np.ndindex(shape):
-        for feature, axis, position in zip(selected, axes, cell):
-            if is_frame:
-                modified[feature] = axis[position]
-            else:
-                modified[:, feature] = axis[position]
-        scores = np.asarray(predict(modified), dtype=np.float64)
-        if scores.shape != (len(data),) or not np.isfinite(scores).all():
+    positions = {
+        feature: (data.columns.get_loc(feature) if is_frame else feature)
+        for feature in selected
+    }
+    n_rows = len(data)
+    cells = list(np.ndindex(shape))
+    for start in range(0, len(cells), cell_batch_size):
+        chunk = cells[start:start + cell_batch_size]
+        if is_frame:
+            batch = data.iloc[np.tile(np.arange(n_rows), len(chunk))].reset_index(drop=True)
+        else:
+            batch = np.tile(data, (len(chunk), 1))
+        for offset, cell in enumerate(chunk):
+            rows = slice(offset * n_rows, (offset + 1) * n_rows)
+            for feature, axis, position in zip(selected, axes, cell):
+                if is_frame:
+                    batch.iloc[rows, positions[feature]] = axis[position]
+                else:
+                    batch[rows, positions[feature]] = axis[position]
+        scores = np.asarray(predict(batch), dtype=np.float64)
+        if scores.shape != (len(chunk) * n_rows,) or not np.isfinite(scores).all():
             raise ValueError("predict must return one finite scalar score per input row.")
-        average[cell] = np.average(scores, weights=weights)
-        if individual is not None:
-            individual[(slice(None), *cell)] = scores
+        scores = scores.reshape(len(chunk), n_rows)
+        for offset, cell in enumerate(chunk):
+            average[cell] = np.average(scores[offset], weights=weights)
+            if individual is not None:
+                individual[(slice(None), *cell)] = scores[offset]
     return FeatureEffects(selected, tuple(axes), average, individual)
