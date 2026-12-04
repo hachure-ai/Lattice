@@ -25,7 +25,7 @@ def main():
     models = {
         "Lattice": LatticeRegressor(
             model_size="tiny", model_path=args.model_path, device="cpu",
-            n_jobs=2, n_estimators=2, kv_cache=True,
+            n_jobs=2, kv_cache=True,
         ),
         "Ridge": Ridge(alpha=0.05),
         "Random forest": RandomForestRegressor(n_estimators=50, random_state=42),
