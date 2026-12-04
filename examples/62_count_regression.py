@@ -24,7 +24,7 @@ def main() -> None:
     )
 
     base = LatticeRegressor(
-        model_path=args.model_path, device="cpu", n_jobs=2, n_estimators=2, kv_cache=True, random_state=62,
+        model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True, random_state=62,
     )
     estimator = CountRegressor(base).fit(X_train, count_train, exposure=exp_train)
     estimator.calibrate_dispersion(X_test[:25], count_test[:25], exposure=exp_test[:25])
