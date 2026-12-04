@@ -23,7 +23,6 @@ def main() -> None:
     regressor = LatticeRegressor(
         model_path=args.model_path,
         model_size="tiny",
-        n_estimators=2,
         device="cpu",
         n_jobs=2,
         kv_cache=True,
