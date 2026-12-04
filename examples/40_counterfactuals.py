@@ -19,8 +19,7 @@ def main():
     X = np.column_stack((rng.uniform(0, 8, (100, 2)), rng.integers(0, 2, 100)))
     y = 10 + 2 * X[:, 0] + 1.5 * X[:, 1] + 3 * X[:, 2]
     model = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X, y)
     query = np.array([1, 1, 0])
     candidates = np.array(list(product(range(1, 8), range(1, 8), [0, 1])))
