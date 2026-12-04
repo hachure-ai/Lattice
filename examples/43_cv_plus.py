@@ -19,8 +19,7 @@ def main():
     X, y = load_diabetes(return_X_y=True)
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
     base = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     model = CVPlusRegressor(base, n_splits=5).fit(X_train, y_train)
     interval = model.predict_interval(X_test, alpha=0.1)
