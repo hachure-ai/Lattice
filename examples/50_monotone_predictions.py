@@ -18,8 +18,7 @@ def main():
     X = rng.uniform(-1, 1, (160, 2))
     y = X[:, 0] - X[:, 1] + 0.8 * np.sin(5 * X[:, 0]) + 0.6 * np.cos(3 * X[:, 1])
     estimator = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X, y)
     grid = np.linspace(-1, 1, 7)
     constrained = MonotonePredictor(
