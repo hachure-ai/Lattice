@@ -23,7 +23,7 @@ def main() -> None:
 
     features, target = load_iris(return_X_y=True, as_frame=True)
     X_train, X_test, y_train, _ = train_test_split(features, target, random_state=7, stratify=target)
-    estimator = LatticeClassifier(device="cpu", model_path=args.model_path, n_estimators=1, random_state=7)
+    estimator = LatticeClassifier(device="cpu", model_path=args.model_path, random_state=7)
     estimator.fit(X_train, y_train)
 
     with TemporaryDirectory() as directory:

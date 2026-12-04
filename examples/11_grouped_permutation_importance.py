@@ -25,7 +25,6 @@ def main() -> None:
     classifier = LatticeClassifier(
         model_size="tiny",
         model_path=args.model_path,
-        n_estimators=4,
         kv_cache=True,
         device="cpu",
         n_jobs=2,
