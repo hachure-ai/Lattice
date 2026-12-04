@@ -23,8 +23,9 @@ def permutation_shap_values(
     ``predict`` accepts a batch of numeric rows and returns one scalar score
     per row. For multiclass prediction, pass a callable selecting a single
     class score or probability. Each path starts at a sampled background row
-    and reveals the query's features one by one in random order. There is one
-    prediction batch per permutation and query, with ``n_features + 1`` rows.
+    and reveals the query's features one by one in random order. Every path of
+    one query is scored in a single batch of ``n_permutations * (n_features + 1)``
+    rows.
 
     The return value contains ``values`` (one attribution per cell),
     ``base_values`` (mean background scores), and ``predictions`` (mean final
@@ -47,24 +48,25 @@ def permutation_shap_values(
 
     rng = np.random.default_rng(random_state)
     sampled_rows = rng.integers(len(reference), size=n_permutations)
-    orderings = [rng.permutation(queries.shape[1]) for _ in range(n_permutations)]
+    orderings = np.stack([rng.permutation(queries.shape[1]) for _ in range(n_permutations)])
     steps = np.arange(queries.shape[1] + 1)[:, None]
+    revealed = steps > np.argsort(orderings, axis=1)[:, None, :]
+    backgrounds = reference[sampled_rows][:, None, :]
     values = np.zeros_like(queries)
     bases = np.zeros(len(queries))
     predictions = np.zeros(len(queries))
     for index, query in enumerate(queries):
-        for sampled_row, order in zip(sampled_rows, orderings):
-            active = steps > np.argsort(order)
-            path = np.where(active, query, reference[sampled_row])
-            scores = np.asarray(predict(path), dtype=np.float64)
-            if scores.shape != (len(path),) or not np.isfinite(scores).all():
-                raise ValueError("predict must return one finite scalar score per input row.")
-            values[index, order] += np.diff(scores)
-            bases[index] += scores[0]
-            predictions[index] += scores[-1]
+        path = np.where(revealed, query, backgrounds).reshape(-1, queries.shape[1])
+        scores = np.asarray(predict(path), dtype=np.float64)
+        if scores.shape != (len(path),) or not np.isfinite(scores).all():
+            raise ValueError("predict must return one finite scalar score per input row.")
+        scores = scores.reshape(n_permutations, queries.shape[1] + 1)
+        np.add.at(values[index], orderings, np.diff(scores, axis=1))
+        bases[index] = scores[:, 0].mean()
+        predictions[index] = scores[:, -1].mean()
 
     return ShapleyExplanation(
         values=values / n_permutations,
-        base_values=bases / n_permutations,
-        predictions=predictions / n_permutations,
+        base_values=bases,
+        predictions=predictions,
     )
