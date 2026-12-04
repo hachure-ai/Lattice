@@ -23,8 +23,7 @@ def main() -> None:
     X = pd.DataFrame({"timestamp": time, "signal": signal})
     y = np.sin(2 * np.pi * time.dayofweek.to_numpy() / 7) + 0.3 * signal
     regressor = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     pipeline = make_pipeline(DateTimeColumnEncoder("timestamp"), regressor).fit(X.iloc[:100], y[:100])
     predictions = pipeline.predict(X.iloc[100:])
