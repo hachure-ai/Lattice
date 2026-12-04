@@ -21,8 +21,7 @@ def main():
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42)
     ridge = Ridge(alpha=0.05).fit(X_train, y_train)
     lattice = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X_train, y_train)
     report = paired_bootstrap_comparison(
         y_test, ridge.predict(X_test), lattice.predict(X_test), metric=mean_absolute_error,
