@@ -23,8 +23,7 @@ def main():
         return 2 * x + (0.2 + 1.5 * x) * rng.normal(size=len(x))
 
     base = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(train[:, None], targets(train))
     y_cal, y_test = targets(calibration), targets(deployment)
     for name, weight in [("Unweighted", lambda x: 1.0), ("Density-ratio weighted", lambda x: 6 * x**5)]:
