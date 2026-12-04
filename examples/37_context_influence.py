@@ -19,8 +19,7 @@ def main():
     y = 2 * X[:, 0] - X[:, 1] + rng.normal(0, 0.2, len(X))
     y[:4] += 9.0
     model = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     report = context_influence(
         model, X[:48], y[:48], X[48:], y[48:],
