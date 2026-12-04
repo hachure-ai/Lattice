@@ -28,8 +28,7 @@ def main() -> None:
         "prior_tickets": [1, 0, 3, 0, 1, 2] * 2,
     })
     classifier = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     pipeline = make_pipeline(TextColumnEncoder("description", n_components=6), classifier).fit(X, labels)
     incoming = pd.DataFrame({
