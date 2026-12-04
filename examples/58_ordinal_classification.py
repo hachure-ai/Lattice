@@ -26,7 +26,7 @@ def main() -> None:
     )
 
     base = LatticeClassifier(
-        device="cpu", n_jobs=2, n_estimators=2, random_state=17, kv_cache=True, model_path=args.model_path,
+        device="cpu", n_jobs=2, random_state=17, kv_cache=True, model_path=args.model_path,
     )
     classifier = OrdinalClassifier(base, class_order=LEVELS).fit(X_train, y_train)
     median = classifier.predict_quantile(X_test)
