@@ -22,7 +22,7 @@ def main() -> None:
     )
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42)
     base = LatticeClassifier(
-        device="cpu", n_jobs=2, n_estimators=2, random_state=42, kv_cache=True, model_path=args.model_path,
+        device="cpu", n_jobs=2, random_state=42, kv_cache=True, model_path=args.model_path,
     )
     classifier = MultilabelClassifier(base, label_names=LABELS, threshold={"technology": 0.45}).fit(X_train, y_train)
 
