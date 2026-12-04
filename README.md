@@ -143,6 +143,8 @@ on small test sets; the host fallback is the safety net for tables whose cache
 does not fit.
 `clf.decision_function(X)` returns pre-softmax class scores (a signed 1-D score
 in the binary case) for attribution methods such as Shapley values.
+See the [binary threshold example](examples/08_binary_decision_threshold.py)
+to tune a decision threshold on held-out labels.
 
 <details>
 <summary>CUDA acceleration and environment variables</summary>
