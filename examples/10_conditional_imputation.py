@@ -26,7 +26,7 @@ def main() -> None:
     incomplete.iloc[:6, incomplete.columns.get_loc("bmi")] = np.nan
     incomplete.iloc[3:7, incomplete.columns.get_loc("age_group")] = None
 
-    config = dict(model_size="tiny", n_estimators=2, device="cpu", n_jobs=2, kv_cache=True)
+    config = dict(model_size="tiny", device="cpu", n_jobs=2, kv_cache=True)
     imputer = LatticeImputer(
         columns=["bmi", "age_group"],
         regressor=LatticeRegressor(model_path=args.reg_model_path, **config),

@@ -23,7 +23,7 @@ def main() -> None:
         X, y, test_size=0.25, random_state=42, stratify=y
     )
     estimator = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, n_estimators=2, device="cpu", n_jobs=2
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2
     )
     local = LocalContextClassifier(estimator, n_neighbors=32).fit(X_train, y_train)
     predictions = local.predict(X_test[:12])

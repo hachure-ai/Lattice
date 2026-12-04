@@ -19,7 +19,7 @@ def main():
     y = 3 * X[:, 0] * X[:, 1] + 0.6 * X[:, 2]
     model = LatticeRegressor(
         model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        kv_cache=True,
     ).fit(X[:120], y[:120])
     pairs = [(0, 1), (0, 2), (1, 2)]
     for result in feature_interactions(model.predict, X[120:], pairs=pairs, max_rows=20):
