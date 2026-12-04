@@ -18,8 +18,7 @@ def main() -> None:
     driver = rng.uniform(-2, 2, 120)
     response = 2.1 * driver + rng.normal(0, 0.35, len(driver))
     regressor = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     sampler = ConditionalTabularSampler(regressor).fit(np.column_stack((driver, response)))
     synthetic = sampler.generate(48, random_state=42)
