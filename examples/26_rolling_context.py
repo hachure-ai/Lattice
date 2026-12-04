@@ -20,8 +20,7 @@ def main() -> None:
     new_targets = -2 * X[96:, 0] + rng.normal(0, 0.1, 50)
 
     regressor = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     model = RollingContextRegressor(regressor, window_size=64).fit(X[:96], old_targets)
     X_test, y_test = X[128:], new_targets[32:]
