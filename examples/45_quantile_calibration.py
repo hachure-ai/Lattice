@@ -19,8 +19,7 @@ def main():
     y = 1.5 * X[:, 0] + 0.4 * X[:, 1] + rng.normal(0, 0.35, len(X))
     y[120:] += 0.25
     base = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X[:120], y[:120])
     calibrated = PITCalibratedRegressor(base).calibrate(X[120:310], y[120:310])
 
