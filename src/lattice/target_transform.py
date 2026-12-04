@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.utils.validation import check_is_fitted
 
-from lattice import LatticeRegressor
+from ._sklearn import LatticeRegressor
 
 
 _TRANSFORMS = {"log1p": (np.log1p, np.expm1), "asinh": (np.arcsinh, np.sinh)}
