@@ -27,8 +27,7 @@ def main() -> None:
     X_target, _ = sample(180, 0.8)
     X_test, y_test = sample(180, 0.8)
     classifier = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X_train, y_train)
     adapted = LabelShiftClassifier(classifier).adapt(X_source, X_target)
     before = log_loss(y_test, classifier.predict_proba(X_test), labels=classifier.classes_)
