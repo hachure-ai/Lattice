@@ -110,6 +110,10 @@ class ContextBudgetClassifier(ClassifierMixin, _ContextBudgetEstimator):
     their probabilities, so the ensemble covers ``n_subsets`` times more
     training rows at a linear cost in model fits. The default of one subset
     keeps a single classifier, whose own ensemble members share one context.
+
+    Shrink the inner ``n_estimators`` to keep the total ensemble size, and
+    therefore the inference cost, unchanged: four subsets of two members cover
+    four times the rows of one subset of eight members.
     """
 
     def fit(self, X, y):
