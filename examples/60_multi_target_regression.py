@@ -23,7 +23,7 @@ def main() -> None:
     y_train[::7, 1] = np.nan
 
     model = LatticeRegressor(
-        model_path=args.model_path, device="cpu", n_jobs=2, n_estimators=2, kv_cache=True, random_state=24,
+        model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True, random_state=24,
     )
     regressor = MultiTargetRegressor(model, missing="drop").fit(X_train, y_train)
     outputs = regressor.predict(X_test[:5], output_type=["mean", "quantiles"], alphas=[0.1, 0.9])
