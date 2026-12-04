@@ -20,8 +20,7 @@ def main() -> None:
     X_train[:, 0] += y_train * 0.9
     X_query = rng.normal(size=(40, 2))
     classifier = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
 
     sample_weight = np.where(y_train == 1, 4.0, 1.0)
