@@ -35,7 +35,7 @@ def main() -> None:
     for level, loss, coverage in zip(result.levels, result.pinball_loss, result.empirical_coverage):
         print(f"{level:.0%} quantile: pinball loss {loss:.2f}, empirical coverage {coverage:.1%}")
     print(f"Crossing rate: {result.crossing_rate:.1%}")
-    print(f"90% interval: observed coverage {interval.coverage:.1%}, mean width {interval.mean_width:.1f}")
+    print(f"90% interval: observed coverage {interval.empirical_coverage:.1%}, mean width {interval.mean_width:.1f}")
     print(f"Mean interval score: {interval.mean_interval_score:.1f}")
 
 

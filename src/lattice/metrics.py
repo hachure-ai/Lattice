@@ -13,7 +13,7 @@ class QuantileMetrics(NamedTuple):
 
 
 class IntervalMetrics(NamedTuple):
-    coverage: float
+    empirical_coverage: float
     mean_width: float
     mean_interval_score: float
 
@@ -70,7 +70,8 @@ def interval_metrics(y, bounds, *, coverage: float, sample_weight=None) -> Inter
 
     Bounds are ordered lower and upper columns. The nominal ``coverage``
     determines how strongly the score penalizes misses beyond either bound.
-    Lower interval scores are better.
+    The returned ``empirical_coverage`` is the observed share of targets that
+    fell inside the bounds. Lower interval scores are better.
     """
     y, bounds, weights = _validated_inputs(y, bounds, sample_weight)
     coverage = float(coverage)
