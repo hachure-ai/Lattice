@@ -22,8 +22,7 @@ def main():
     scaled = StandardScaler().fit_transform(X_train)
     coreset = select_representative_context(scaled, max_rows=24, labels=y_train)
     model = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     reduced = clone(model).fit(X_train[coreset.indices], y_train[coreset.indices])
     full = model.fit(X_train, y_train)
