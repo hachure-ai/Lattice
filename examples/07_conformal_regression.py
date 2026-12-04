@@ -9,8 +9,7 @@ from pathlib import Path
 from sklearn.datasets import load_diabetes
 from sklearn.model_selection import train_test_split
 
-from lattice import LatticeRegressor
-from lattice.conformal import ConformalRegressor
+from lattice import ConformalRegressor, LatticeRegressor
 
 
 def main() -> None:
