@@ -20,8 +20,7 @@ def main():
     y = (X[:, 0] + 0.8 * X[:, 1] + 0.1 * rng.normal(size=len(X)) > 0).astype(int)
     X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=42)
     model = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     selection = select_feature_groups(
         model, X_train, y_train, groups={"signal": [0, 1], "noise A": [2, 3, 4], "noise B": [5, 6, 7]},
