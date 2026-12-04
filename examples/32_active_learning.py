@@ -23,8 +23,7 @@ def main() -> None:
         X_context, y_context, train_size=30, random_state=3, stratify=y_context,
     )
     model = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X_seen, y_seen)
     before = model.score(X_test, y_test)
     embedding = StandardScaler().fit_transform(X_pool)
