@@ -25,7 +25,7 @@ def main() -> None:
     )
 
     base = LatticeClassifier(
-        model_path=args.model_path, device="cpu", n_jobs=2, n_estimators=2, kv_cache=True, random_state=61,
+        model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True, random_state=61,
     )
     estimator = DiscreteTimeSurvival(base, n_time_bins=5).fit(X_train, t_train, e_train)
     horizons = estimator.time_grid_[::2]
