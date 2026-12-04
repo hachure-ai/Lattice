@@ -1,5 +1,7 @@
 [project]
-name = "lattice"
+# The PyPI name `lattice` is taken by an unrelated project, so the distribution is
+# published as `hachure-lattice`. The import package stays `lattice`.
+name = "hachure-lattice"
 dynamic = ["version"]
 description = "A tabular foundation model trained on synthetic data"
 readme = "README.md"
@@ -37,6 +39,8 @@ dependencies = [
 
 [project.urls]
 Repository = "https://github.com/hachure-ai/Lattice"
+Documentation = "https://hachure-lattice.readthedocs.io/"
+Changelog = "https://github.com/hachure-ai/Lattice/releases"
 Checkpoints = "https://huggingface.co/hachure-ai/Lattice"
 
 [project.optional-dependencies]
@@ -48,7 +52,7 @@ test = [
     "pytest",
 ]
 all = [
-    "lattice[test]",
+    "hachure-lattice[test]",
 ]
 
 [build-system]
