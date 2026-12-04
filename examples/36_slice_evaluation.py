@@ -24,8 +24,7 @@ def main():
     bmi = diabetes.feature_names.index("bmi")
     cutoff = np.median(X_train[:, bmi])
     model = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X_train, y_train)
     report = evaluate_slices(
         y_test,
