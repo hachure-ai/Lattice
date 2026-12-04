@@ -20,8 +20,7 @@ def main():
     X = np.column_stack((first, second))
     y = 2 * first + first * second + rng.normal(0, 0.15, len(first))
     model = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X[:160], y[:160])
 
     profile = accumulated_local_effects(model.predict, X[160:], feature=0, n_bins=6)
