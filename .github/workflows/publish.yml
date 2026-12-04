@@ -44,10 +44,20 @@ jobs:
           name: dist
           path: dist/
 
+      # Re-running a release must not fail on an already published version.
+      - name: Check whether this version is already on PyPI
+        id: check
+        run: |
+          exists=$(curl -sf https://pypi.org/pypi/hachure-lattice/json | python3 -c \
+            "import json, os, sys; print('true' if os.environ['GITHUB_REF_NAME'].lstrip('v') in json.load(sys.stdin)['releases'] else 'false')" \
+            || echo false)
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+
       # Trusted Publishing: no API token is stored in the repository. The PyPI
       # project `hachure-lattice` must have a pending publisher for this repository,
       # workflow file and environment before the first release.
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - if: startsWith(github.ref, 'refs/tags/') && steps.check.outputs.exists != 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
 
   release:
     needs: [build, publish]
@@ -62,12 +72,14 @@ jobs:
           path: dist/
 
       # Keep the Releases page usable offline: a tag creates its release and gets
-      # the same artifacts that were uploaded to PyPI.
+      # the same artifacts that were uploaded to PyPI. `--repo` matters because
+      # this job never checks out the repository.
       - name: Create the release and attach the artifacts
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --title "Lattice ${TAG#v}" --generate-notes
-          gh release upload "$TAG" dist/* --clobber
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Lattice ${TAG#v}" --generate-notes
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" dist/* --clobber
