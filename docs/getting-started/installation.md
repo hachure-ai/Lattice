@@ -1,0 +1,125 @@
+# Installation
+
+Lattice is a pure-Python package. Installing it does not download model weights;
+checkpoints are fetched on first use, or supplied explicitly through `model_path`.
+
+## Requirements
+
+| Requirement | Minimum | Notes |
+| --- | --- | --- |
+| Python | 3.10 | 3.10 – 3.14 are declared as supported classifiers |
+| PyTorch | 2.9.0 | CPU or CUDA builds both work |
+| NumPy, SciPy, scikit-learn | scikit-learn 1.3.0 | pulled in automatically |
+| `einops` | 0.7 | rotary embeddings |
+| `psutil`, `tqdm`, `huggingface-hub` | – | memory accounting, progress, checkpoint download |
+
+GPU inference additionally benefits from a CUDA build of PyTorch. Flash Attention 3
+is optional and only applies to Hopper-class GPUs; see
+[Inference performance](../guide/performance.md).
+
+## Install from a release wheel
+
+Every tagged release publishes a wheel on the GitHub Releases page:
+
+```bash
+pip install https://github.com/hachure-ai/Lattice/releases/download/v1.0.0/lattice-1.0.0-py3-none-any.whl
+```
+
+!!! note "PyPI status"
+    The distribution name `lattice` is already taken on PyPI by an unrelated
+    project, so the package is currently distributed as a wheel on GitHub Releases.
+    A PyPI release under the name `lattice-tab` is prepared in
+    [Packaging and PyPI](../project/packaging.md); the import name stays `lattice`.
+
+## Install from source
+
+```bash
+git clone https://github.com/hachure-ai/Lattice.git
+cd Lattice
+pip install -e .
+```
+
+Editable installs are the intended workflow for development and for reading the
+source while you work through these docs.
+
+=== "CPU only"
+
+    Nothing extra is needed:
+
+    ```bash
+    pip install -e .
+    ```
+
+=== "CUDA (Linux)"
+
+    Install the CUDA build of PyTorch first, then the `fast` extra. The extra only
+    adds Triton on Linux:
+
+    ```bash
+    pip install torch --index-url https://download.pytorch.org/whl/cu130
+    pip install -e ".[fast]"
+    ```
+
+=== "Tests"
+
+    ```bash
+    pip install -e ".[test]"
+    pytest
+    ```
+
+### Optional dependency groups
+
+| Extra | Installs | When to use |
+| --- | --- | --- |
+| `fast` | `triton` on Linux | CUDA inference with fused kernels |
+| `test` | `pandas`, `pytest` | running the test suite and the DataFrame examples |
+| `all` | `test` | convenience alias |
+
+## Verify the install
+
+```python
+import torch
+import lattice
+from lattice import LatticeClassifier, LatticeRegressor
+
+print(lattice.__version__)                       # 1.0.0
+print(torch.__version__, torch.cuda.is_available())
+print(LatticeClassifier().get_params()["n_estimators"])   # 8
+```
+
+A first `fit` triggers the checkpoint download and prints nothing by default. To
+watch progress, construct the estimator with `verbose=True`.
+
+## Offline or air-gapped machines
+
+Download `cls.ckpt` and/or `reg.ckpt` from
+[the checkpoint repositories](../getting-started/checkpoints.md) on a connected
+machine, copy them over, and point the estimator at the local file:
+
+```python
+clf = LatticeClassifier(model_path="/models/lattice/cls.ckpt")
+```
+
+With `model_path` set, no network access is attempted and `model_size` is ignored.
+
+## Where checkpoints are cached
+
+When `model_path` is omitted, the checkpoint is downloaded with `huggingface_hub`
+and cached in the standard Hub cache (by default `~/.cache/huggingface/hub`).
+The standard Hub environment variables therefore apply, for example:
+
+```bash
+export HF_HOME=/scratch/hf          # relocate the cache
+export HF_HUB_OFFLINE=1             # fail fast instead of downloading
+```
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'lattice'` | installed in a different interpreter | check `python -c "import sys; print(sys.executable)"` and reinstall with that interpreter |
+| Download stalls on first `fit` | no access to the Hugging Face Hub | use `model_path=` with a local checkpoint |
+| `torch.OutOfMemoryError` during `predict` | too many rows, members or quantiles in flight | lower `batch_size`, set `offload_mode="cpu"`, or cap `LATTICE_TEST_CHUNK_CELLS` |
+| `ValueError: The provided input X is one-dimensional` | a single feature passed as `(n,)` | reshape to `(n, 1)` |
+| Very slow CPU prediction | the default ensemble is sized for GPUs | reduce `n_estimators`, or use `model_size="tiny"` |
+| `ImportError` for Triton on macOS | `fast` extra is Linux-only | install without the extra |

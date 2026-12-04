@@ -1,0 +1,170 @@
+site_name: Lattice
+site_description: Tabular foundation models for in-context classification and regression.
+site_url: https://lattice-tab.readthedocs.io/
+site_author: Si-Yang Liu, Hachure-AI, Nanjing University
+repo_url: https://github.com/hachure-ai/Lattice
+repo_name: hachure-ai/Lattice
+edit_uri: edit/main/docs/
+copyright: >
+  Copyright &copy; 2026 Nanjing University &amp; Lattice Team &middot;
+  Code under Apache-2.0 &middot; Checkpoints under CC BY-NC 4.0
+
+theme:
+  name: material
+  language: en
+  logo: assets/lattice-mark.svg
+  favicon: assets/lattice-mark.svg
+  font: false
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - content.tooltips
+    - announce.dismiss
+  icon:
+    repo: fontawesome/brands/github
+    annotation: material/plus-circle
+
+extra_css:
+  - stylesheets/extra.css
+
+extra:
+  generator: false
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/hachure-ai/Lattice
+      name: Source on GitHub
+    - icon: fontawesome/solid/file-lines
+      link: https://arxiv.org/abs/2612.02229
+      name: Paper on arXiv
+    - icon: fontawesome/solid/cube
+      link: https://huggingface.co/hachure-ai/Lattice
+      name: Checkpoints on Hugging Face
+
+nav:
+  - Home: index.md
+  - Get started:
+      - Installation: getting-started/installation.md
+      - Quickstart: getting-started/quickstart.md
+      - Examples: examples.md
+      - Data and preprocessing: getting-started/data.md
+      - Checkpoints: getting-started/checkpoints.md
+  - User guide:
+      - Classification: guide/classification.md
+      - Regression: guide/regression.md
+      - Inference performance: guide/performance.md
+      - Ensembles and transforms: guide/preprocessing.md
+      - Saving and loading: guide/persistence.md
+      - Interpretability: guide/interpretability.md
+      - Black-box optimization: guide/optimization.md
+      - Input schema validation: guide/schema.md
+      - scikit-learn integration: guide/sklearn.md
+  - Reference:
+      - API: reference/api.md
+      - Inference configuration: reference/inference-config.md
+      - Environment variables: reference/environment.md
+  - Benchmarks: benchmarks.md
+  - Project:
+      - Citation: project/citation.md
+      - Packaging and PyPI: project/packaging.md
+      - Contributing: project/contributing.md
+      - FAQ: project/faq.md
+
+hooks:
+  - docs_hooks.py
+
+plugins:
+  - search:
+      separator: '[\s\-\._]+'
+  - mkdocstrings:
+      enable_inventory: false
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            docstring_section_style: table
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+            show_signature_annotations: true
+            separate_signature: true
+            signature_crossrefs: true
+            members_order: source
+            merge_init_into_class: true
+            filters: ["!^_", "!^__"]
+            heading_level: 2
+            parameter_headings: false
+            show_labels: true
+            show_if_no_docstring: false
+            line_length: 88
+            inherited_members: false
+
+markdown_extensions:
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+      toc_depth: 3
+  - pymdownx.betterem
+  - pymdownx.caret
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.smartsymbols
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.tilde
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+
+watch:
+  - src
+  - mkdocs.yml

@@ -1,0 +1,10 @@
+# Documentation toolchain for the Lattice docs site.
+# Used by Read the Docs (.readthedocs.yaml) and by .github/workflows/docs.yml.
+#
+# The docs build needs Python 3.11+ because mkdocstrings 1.x requires it; the
+# library itself still supports 3.10. CI and Read the Docs both use 3.12.
+mkdocs-material>=9.6,<10
+mkdocstrings[python]>=1.0,<2
+
+# mkdocstrings formats signatures with Black when it is available.
+black>=24.0
