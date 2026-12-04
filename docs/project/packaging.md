@@ -125,9 +125,9 @@ distribution name cannot drift apart.
 
 5. **Publish with Trusted Publishing**, not a long-lived API token. Create a pending
     publisher on PyPI for project `hachure-lattice`, repository `hachure-ai/Lattice`,
-    workflow `publish.yml`, environment `pypi`, then let the workflow build and upload
-    on a tagged release. Enter the normalised project name `hachure-lattice`, not a
-    dotted spelling.
+    workflow `publish.yml`, environment `pypi`, then push a version tag (`v*`) and the
+    workflow builds, uploads to PyPI and attaches the same artifacts to the release.
+    Enter the normalised project name `hachure-lattice`, not a dotted spelling.
 
 6. **Keep GitHub Releases** as the source of truth for the sdist and wheel. PyPI and the
    release page can carry identical artifacts.

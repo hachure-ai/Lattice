@@ -63,8 +63,14 @@ Each benchmark uses its own rating scale.
 
 ### Installation
 
-Download the wheel from [GitHub Releases](https://github.com/hachure-ai/Lattice/releases)
-or install from a source checkout.
+Install the distribution from PyPI. It is named `hachure-lattice`, while the import
+package stays `lattice`:
+
+```bash
+pip install hachure-lattice
+```
+
+For a source checkout:
 
 ```bash
 git clone https://github.com/hachure-ai/Lattice.git

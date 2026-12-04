@@ -61,10 +61,10 @@
 
 ## Install and predict
 
-=== "Release wheel"
+=== "PyPI"
 
     ```bash
-    pip install https://github.com/hachure-ai/Lattice/releases/download/v1.0.0/lattice-1.0.0-py3-none-any.whl
+    pip install hachure-lattice
     ```
 
 === "From source"
@@ -82,7 +82,7 @@
     ```python
     import lattice
 
-    print(lattice.__version__)          # 1.0.0
+    print(lattice.__version__)          # 1.0.1
     print(lattice.__all__)              # LatticeClassifier, LatticeRegressor, InferenceConfig
     ```
 

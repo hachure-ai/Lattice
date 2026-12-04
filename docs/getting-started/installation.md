@@ -17,19 +17,28 @@ GPU inference additionally benefits from a CUDA build of PyTorch. Flash Attentio
 is optional and only applies to Hopper-class GPUs; see
 [Inference performance](../guide/performance.md).
 
-## Install from a release wheel
+## Install from PyPI
 
-Every tagged release publishes a wheel on the GitHub Releases page:
+The distribution is published as `hachure-lattice`; the import name stays `lattice`:
 
 ```bash
-pip install https://github.com/hachure-ai/Lattice/releases/download/v1.0.0/lattice-1.0.0-py3-none-any.whl
+pip install hachure-lattice
 ```
 
-!!! note "PyPI status"
-    The distribution name `lattice` is already taken on PyPI by an unrelated
-    project, so the package is currently distributed as a wheel on GitHub Releases.
-    A PyPI release under the name `hachure-lattice` is prepared in
-    [Packaging and PyPI](../project/packaging.md); the import name stays `lattice`.
+!!! note "Why not `lattice`"
+    The PyPI name `lattice` belongs to an unrelated data-modelling project, so the
+    distribution is called `hachure-lattice`. Running `pip install lattice` installs
+    that other package. The reasoning is in
+    [Packaging and PyPI](../project/packaging.md).
+
+## Install from a GitHub release
+
+Every version tag publishes the wheel and sdist to PyPI and attaches the same files to
+the matching GitHub Release:
+
+```bash
+pip install https://github.com/hachure-ai/Lattice/releases/download/v1.0.1/hachure_lattice-1.0.1-py3-none-any.whl
+```
 
 ## Install from source
 
@@ -82,7 +91,7 @@ import torch
 import lattice
 from lattice import LatticeClassifier, LatticeRegressor
 
-print(lattice.__version__)                       # 1.0.0
+print(lattice.__version__)                       # 1.0.1
 print(torch.__version__, torch.cuda.is_available())
 print(LatticeClassifier().get_params()["n_estimators"])   # 8
 ```
