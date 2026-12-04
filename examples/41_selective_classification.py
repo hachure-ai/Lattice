@@ -23,8 +23,7 @@ def main():
         X_held_out, y_held_out, stratify=y_held_out, test_size=0.5, random_state=42,
     )
     model = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X_fit, y_fit)
     selected = calibrate_abstention(model, X_cal, y_cal, max_error=0.03)
     summary = selected.calibration
