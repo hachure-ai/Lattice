@@ -20,8 +20,7 @@ def main():
     X, y = load_wine(return_X_y=True)
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42, stratify=y)
     model = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X_train, y_train)
     before = log_loss(y_test, model.predict_proba(X_test))
     with TemporaryDirectory() as directory:
