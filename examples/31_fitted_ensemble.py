@@ -22,8 +22,7 @@ def main() -> None:
 
     def fit_context(rows, labels):
         return LatticeClassifier(
-            model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-            n_estimators=2, kv_cache=True,
+            model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
         ).fit(rows, labels)
 
     left = fit_context(X_left, y_left)
