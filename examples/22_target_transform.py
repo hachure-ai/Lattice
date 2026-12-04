@@ -18,8 +18,7 @@ def main() -> None:
     X = rng.normal(size=(240, 4))
     y = np.exp(X[:, 0] - 0.35 * X[:, 1] + rng.normal(0, 0.45, len(X)))
     regressor = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     model = TargetTransformedRegressor(regressor, transform="log1p").fit(X[:180], y[:180])
     X_test = X[180:]
