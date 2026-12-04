@@ -22,7 +22,7 @@ def main() -> None:
     X_test[-3:, 1] += 4.0
 
     regressor = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, n_estimators=2,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
         kv_cache=True,
     )
     detector = ConditionalAnomalyDetector(regressor, features=[1]).fit(X_train)
