@@ -50,9 +50,6 @@ Each benchmark uses its own rating scale.
 
 ## Quick start
 
-For direct multi-step regression on ordered data, see the
-[time-series forecasting example](examples/09_time_series_forecast.py).
-
 ### Installation
 
 Download the wheel from [GitHub Releases](https://github.com/hachure-ai/Lattice/releases)
