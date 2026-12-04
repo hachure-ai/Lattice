@@ -98,6 +98,9 @@ reg.fit(X_train, y_train)
 pred = reg.predict(X_test)
 ```
 
+To calibrate prediction intervals on separate labeled data, see the
+[conformal regression example](examples/07_conformal_regression.py).
+
 The checkpoints are downloaded once and cached by `huggingface_hub` at
 revision `v1.0.1`. Pass `model_size="tiny"` to use the smaller
 `hachure-ai/Lattice-tiny` checkpoints, or `model_path=".../cls.ckpt"` to load a
