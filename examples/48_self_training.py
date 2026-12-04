@@ -24,8 +24,7 @@ def main():
         X_context, y_context, train_size=15, stratify=y_context, random_state=26,
     )
     model = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     report = fit_self_training(
         model, X_labeled, y_labeled, X_pool, validation=(X_val, y_val),
