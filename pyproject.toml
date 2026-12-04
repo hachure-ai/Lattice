@@ -52,6 +52,7 @@ test = [
     "pandas",
     "pytest",
 ]
+text = ["pandas"]
 all = [
     "hachure-lattice[test]",
 ]
