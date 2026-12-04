@@ -22,8 +22,7 @@ def main() -> None:
     relevance = np.maximum(0, np.round(relevance))
     training = query_ids < 8
     classifier = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     )
     ranker = PairwiseRanker(classifier, max_pairs_per_query=40).fit(
         X[training], relevance[training], query_ids=query_ids[training]
