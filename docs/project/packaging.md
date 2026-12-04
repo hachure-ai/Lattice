@@ -9,9 +9,9 @@ would still write `import lattice`.
 | Item | Value |
 | --- | --- |
 | Distribution name in `pyproject.toml` | `hachure-lattice` |
-| Version source | `src/lattice/__about__.py` (`1.0.0`) |
+| Version source | `src/lattice/__about__.py` (`1.0.1`) |
 | Build backend | Hatchling |
-| Distribution channel | wheel + sdist attached to GitHub Releases (`v1.0.0`); PyPI once the first release runs |
+| Distribution channel | GitHub Releases (`v1.0.0` wheel + sdist); PyPI once `v1.0.1` is published |
 | Import package | `lattice` |
 
 ## The name problem
