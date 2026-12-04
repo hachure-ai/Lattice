@@ -21,8 +21,7 @@ def main():
     X = np.column_stack([signal, control, noise])
     y = 2 * signal + 0.5 * control + rng.normal(0, 0.4, len(control))
     model = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X[:100], y[:100])
     results = conditional_randomization_test(
         model, X[100:], y[100:],
