@@ -39,8 +39,15 @@ regression targets in a single call.
 The paper evaluates Lattice on TabArena, TALENT, BeyondArena, and TabBench-Bio.
 It also introduces the **Predictive Harness**, which maps problems across
 domains to a common context-query prediction interface.
-The [black-box optimization example](examples/06_black_box_optimization.py)
-uses Lattice's regression quantiles to choose the next candidate to evaluate.
+
+**At a glance**
+
+- In-context prediction without fine-tuning.
+- scikit-learn-style `fit`, `predict` and `predict_proba` on NumPy arrays and
+  pandas DataFrames.
+- Mixed numeric and categorical features, with missing values handled natively.
+- Two checkpoints: Lattice (~38M) and Lattice-tiny (~10M).
+- CPU and CUDA inference, with an optional KV cache for repeated prediction.
 
 ## Results
 
@@ -98,9 +105,6 @@ reg.fit(X_train, y_train)
 pred = reg.predict(X_test)
 ```
 
-To calibrate prediction intervals on separate labeled data, see the
-[conformal regression example](examples/07_conformal_regression.py).
-
 The checkpoints are downloaded once and cached by `huggingface_hub` at
 revision `v1.0.1`. Pass `model_size="tiny"` to use the smaller
 `hachure-ai/Lattice-tiny` checkpoints, or `model_path=".../cls.ckpt"` to load a
@@ -111,12 +115,6 @@ Declare categorical columns before fitting if `X` is a NumPy array:
 ```python
 clf.categorical_indices = [2, 7]
 ```
-
-See the [permutation importance example](examples/05_permutation_importance.py)
-to measure the drop in held-out accuracy after shuffling each feature. More
-examples live in [`examples/`](examples/).
-The [grouped permutation example](examples/11_grouped_permutation_importance.py)
-shuffles related columns together.
 
 ## Checkpoints
 
@@ -131,20 +129,18 @@ Architecture details are stored in each checkpoint.
 
 ## Inference options
 
-Pass `device="cpu"` to force CPU inference, `n_estimators=...` to change the
-number of ensemble members, or `batch_size=...` to trade speed for memory.
-`batch_size` defaults to `8`; `"auto"` picks a batch per call and retries
-smaller ones on OOM. The choice also decides where a KV cache lives: a fixed
-integer keeps it on the device, while `"auto"` follows `kv_cache_device`
-(`"auto"` by default, which promotes the cache to the GPU when it fits a
-quarter of the reclaimable memory and keeps it in pinned host memory
-otherwise). A resident cache is roughly twice as fast for cached prediction
-on small test sets; the host fallback is the safety net for tables whose cache
-does not fit.
-`clf.decision_function(X)` returns pre-softmax class scores (a signed 1-D score
-in the binary case) for attribution methods such as Shapley values.
-See the [binary threshold example](examples/08_binary_decision_threshold.py)
-to tune a decision threshold on held-out labels.
+- `device="cpu"` forces CPU inference.
+- `n_estimators=...` changes the number of ensemble members.
+- `batch_size=...` trades speed for memory. It defaults to `8`; `"auto"` picks a
+  batch per call and retries smaller ones on OOM. It also decides where a KV
+  cache lives: a fixed integer keeps it on the device, while `"auto"` follows
+  `kv_cache_device` (`"auto"` by default), which promotes the cache to the GPU
+  when it fits a quarter of the reclaimable memory and keeps it in pinned host
+  memory otherwise. A resident cache is roughly twice as fast for cached
+  prediction on small test sets; the host fallback is the safety net for tables
+  whose cache does not fit.
+- `clf.decision_function(X)` returns pre-softmax class scores (a signed 1-D
+  score in the binary case) for attribution methods such as Shapley values.
 
 <details>
 <summary>CUDA acceleration and environment variables</summary>
