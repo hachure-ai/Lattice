@@ -35,8 +35,7 @@ def main() -> None:
         X_extra, y_extra, test_size=0.5, random_state=42, stratify=y_extra,
     )
     teacher = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=2, kv_cache=True,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True,
     ).fit(X_train, y_train)
     student = distill_classifier(teacher, X_transfer)
     teacher_labels = teacher.predict(X_test)
