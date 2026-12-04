@@ -1,0 +1,762 @@
+/* ==========================================================================
+   Lattice documentation theme
+   Warm editorial palette derived from the project lockup:
+   ink #292c25 · moss #1f5b52 · sage #c9cec4 · paper #f8f6f1
+   ========================================================================== */
+
+:root {
+  --lattice-ink: #22251f;
+  --lattice-moss: #1f5b52;
+  --lattice-moss-soft: #2f7a6c;
+  --lattice-sage: #c9cec4;
+  --lattice-paper: #faf8f3;
+  --lattice-surface: #fffdf8;
+  --lattice-muted: #6f7269;
+  --lattice-line: #e4dfd4;
+
+  --lattice-font-body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --lattice-font-display: "Iowan Old Style", "Palatino Linotype", Palatino,
+    "Source Serif 4", Georgia, "Songti SC", "Times New Roman", serif;
+  --lattice-font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo,
+    Consolas, "Liberation Mono", monospace;
+
+  --md-primary-fg-color: #22251f;
+  --md-primary-fg-color--light: #3a3f36;
+  --md-primary-fg-color--dark: #14160f;
+  --md-accent-fg-color: #1f5b52;
+
+  --md-default-bg-color: #faf8f3;
+  --md-default-fg-color: #22251f;
+  --md-default-fg-color--light: rgba(34, 37, 31, 0.68);
+  --md-default-fg-color--lighter: rgba(34, 37, 31, 0.42);
+  --md-default-fg-color--lightest: rgba(34, 37, 31, 0.09);
+  --md-code-bg-color: #f2eee5;
+  --md-typeset-a-color: #1f5b52;
+  --md-footer-bg-color: #22251f;
+  --md-footer-bg-color--dark: #14160f;
+}
+
+[data-md-color-scheme="slate"] {
+  --lattice-ink: #ece9e4;
+  --lattice-paper: #13150f;
+  --lattice-surface: #1a1d16;
+  --lattice-muted: #a8a89e;
+  --lattice-line: #2f3329;
+  --lattice-moss: #7fc2ad;
+  --lattice-moss-soft: #9ad4c2;
+
+  --md-default-bg-color: #13150f;
+  --md-default-fg-color: #ece9e4;
+  --md-default-fg-color--light: rgba(236, 233, 228, 0.7);
+  --md-default-fg-color--lighter: rgba(236, 233, 228, 0.44);
+  --md-default-fg-color--lightest: rgba(236, 233, 228, 0.1);
+  --md-code-bg-color: #1d201a;
+  --md-typeset-a-color: #7fc2ad;
+  --md-accent-fg-color: #9ad4c2;
+}
+
+/* --------------------------------------------------------------------------
+   Page surface
+   Material paints the surface on `body` from its own variable, which is declared
+   after this file's `:root` block in the compiled bundle. Set the warm paper
+   explicitly so the page never falls back to plain white.
+   -------------------------------------------------------------------------- */
+
+body,
+.md-container {
+  background-color: var(--lattice-paper);
+}
+
+/* --------------------------------------------------------------------------
+   Typography
+   -------------------------------------------------------------------------- */
+
+body,
+input {
+  font-family: var(--lattice-font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.md-typeset {
+  font-size: 0.79rem;
+  line-height: 1.72;
+  letter-spacing: 0.002em;
+}
+
+.md-typeset h1,
+.md-typeset h2 {
+  font-family: var(--lattice-font-display);
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  color: var(--lattice-ink);
+}
+
+.md-typeset h1 {
+  font-size: 1.85rem;
+  line-height: 1.22;
+  margin-bottom: 0.5em;
+}
+
+.md-typeset h2 {
+  font-size: 1.32rem;
+  margin-top: 2.1em;
+  padding-bottom: 0.28em;
+  border-bottom: 1px solid var(--lattice-line);
+}
+
+.md-typeset h3 {
+  font-size: 0.92rem;
+  font-weight: 650;
+  letter-spacing: 0.004em;
+  margin-top: 1.8em;
+}
+
+.md-typeset h4 {
+  font-size: 0.82rem;
+  font-weight: 650;
+  text-transform: none;
+}
+
+.md-typeset h5,
+.md-typeset h6 {
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lattice-muted);
+}
+
+.md-typeset p,
+.md-typeset li {
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset strong {
+  font-weight: 650;
+}
+
+.md-typeset a {
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 0.18em;
+}
+
+.md-typeset a:hover {
+  color: var(--lattice-moss-soft);
+}
+
+.md-typeset hr {
+  border-bottom: 1px solid var(--lattice-line);
+  margin: 2.2em 0;
+}
+
+/* --------------------------------------------------------------------------
+   Header, tabs and navigation
+   -------------------------------------------------------------------------- */
+
+.md-header,
+.md-tabs {
+  background-color: var(--lattice-paper);
+  color: var(--lattice-ink);
+  box-shadow: none;
+}
+
+.md-header {
+  border-bottom: 1px solid var(--lattice-line);
+  backdrop-filter: saturate(1.4) blur(8px);
+}
+
+.md-header[data-md-state="shadow"],
+.md-header--shadow {
+  box-shadow: 0 6px 24px -18px rgba(34, 37, 31, 0.55);
+}
+
+.md-header__title {
+  font-family: var(--lattice-font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.01em;
+  font-weight: 500;
+}
+
+.md-header__topic:first-child {
+  font-weight: 500;
+}
+
+.md-header__button.md-logo img,
+.md-header__button.md-logo svg {
+  height: 1.55rem;
+  width: auto;
+  filter: none;
+}
+
+[data-md-color-scheme="slate"] .md-header__button.md-logo img,
+[data-md-color-scheme="slate"] .md-header__button.md-logo svg {
+  filter: invert(0.9) sepia(0.04);
+}
+
+.md-tabs {
+  border-bottom: 1px solid var(--lattice-line);
+}
+
+.md-tabs__link {
+  color: var(--lattice-muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  opacity: 1;
+  transition: color 125ms;
+}
+
+.md-tabs__link--active,
+.md-tabs__link:hover {
+  color: var(--lattice-ink);
+}
+
+.md-tabs__item--active .md-tabs__link {
+  color: var(--lattice-ink);
+}
+
+.md-tabs__item .md-tabs__link--active {
+  box-shadow: inset 0 -2px 0 0 var(--lattice-moss);
+}
+
+.md-nav__title {
+  font-family: var(--lattice-font-display);
+  color: var(--lattice-ink);
+  font-weight: 500;
+}
+
+.md-nav__link {
+  font-size: 0.7rem;
+}
+
+.md-nav__link--passed {
+  color: var(--lattice-muted);
+}
+
+.md-nav__link--active,
+.md-nav__item--active > .md-nav__link {
+  color: var(--lattice-moss);
+  font-weight: 600;
+}
+
+.md-nav--primary .md-nav__link[for]:focus,
+.md-nav--primary .md-nav__link:focus {
+  color: var(--lattice-moss);
+}
+
+.md-nav--secondary .md-nav__title {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lattice-muted);
+}
+
+.md-nav--secondary .md-nav__link--active {
+  box-shadow: inset 2px 0 0 0 var(--lattice-moss);
+  padding-left: 0.6rem;
+}
+
+/* --------------------------------------------------------------------------
+   Content shell
+   -------------------------------------------------------------------------- */
+
+.md-grid {
+  max-width: 68rem;
+}
+
+.md-content__inner {
+  padding-bottom: 2.6rem;
+}
+
+.md-typeset .headerlink {
+  color: var(--lattice-sage);
+  opacity: 0;
+  transition: opacity 125ms, color 125ms;
+}
+
+.md-typeset :is(h1, h2, h3, h4, h5, h6):hover .headerlink {
+  opacity: 1;
+}
+
+.md-typeset .headerlink:hover {
+  color: var(--lattice-moss);
+}
+
+/* --------------------------------------------------------------------------
+   Hero (home page)
+   -------------------------------------------------------------------------- */
+
+.lattice-hero {
+  position: relative;
+  margin: 0 0 2.2rem;
+  padding: 2.6rem 2.2rem 2.3rem;
+  border: 1px solid var(--lattice-line);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 140% at 82% 0%, rgba(201, 206, 196, 0.5) 0%, rgba(201, 206, 196, 0) 55%),
+    radial-gradient(90% 130% at 0% 100%, rgba(31, 91, 82, 0.1) 0%, rgba(31, 91, 82, 0) 60%),
+    var(--lattice-surface);
+  overflow: hidden;
+}
+
+[data-md-color-scheme="slate"] .lattice-hero {
+  background:
+    radial-gradient(120% 140% at 82% 0%, rgba(127, 194, 173, 0.14) 0%, rgba(127, 194, 173, 0) 55%),
+    radial-gradient(90% 130% at 0% 100%, rgba(127, 194, 173, 0.1) 0%, rgba(127, 194, 173, 0) 60%),
+    var(--lattice-surface);
+}
+
+.lattice-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(var(--lattice-line) 1px, transparent 1px);
+  background-size: 18px 18px;
+  opacity: 0.5;
+  mask-image: linear-gradient(to bottom, black, transparent 72%);
+  pointer-events: none;
+}
+
+.lattice-hero > * {
+  position: relative;
+  z-index: 1;
+}
+
+.lattice-hero__eyebrow {
+  display: inline-block;
+  margin-bottom: 0.9rem;
+  font-family: var(--lattice-font-body);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--lattice-moss);
+}
+
+.lattice-hero h1 {
+  margin: 0 0 0.6rem;
+  font-family: var(--lattice-font-display);
+  font-size: 2.35rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+  border: none;
+}
+
+.lattice-hero h1 em {
+  font-style: italic;
+  color: var(--lattice-moss);
+}
+
+.lattice-hero__lead {
+  max-width: 34rem;
+  margin: 0 0 1.4rem;
+  font-size: 0.86rem;
+  line-height: 1.68;
+  color: var(--md-default-fg-color--light);
+}
+
+.lattice-hero__lead code {
+  border: none;
+  background: var(--md-code-bg-color);
+  padding: 0.1em 0.32em;
+  font-size: 0.88em;
+}
+
+.lattice-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.md-typeset .lattice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  border: 1px solid #1f5b52;
+  background: #1f5b52;
+  color: #f7f5ee;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  transition: transform 120ms ease, box-shadow 120ms ease, background 120ms;
+}
+
+.md-typeset .lattice-btn:hover {
+  background: #2f7a6c;
+  border-color: #2f7a6c;
+  color: #f7f5ee;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -12px rgba(31, 91, 82, 0.9);
+}
+
+.md-typeset .lattice-btn--ghost {
+  background: transparent;
+  color: var(--lattice-ink);
+  border-color: var(--lattice-line);
+}
+
+.md-typeset .lattice-btn--ghost:hover {
+  background: var(--lattice-surface);
+  color: var(--lattice-ink);
+  border-color: var(--lattice-sage);
+}
+
+[data-md-color-scheme="slate"] .md-typeset .lattice-btn {
+  background: #2f7a6c;
+  border-color: #2f7a6c;
+  color: #0f1410;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .lattice-btn:hover {
+  background: #3f9483;
+  border-color: #3f9483;
+  color: #0f1410;
+}
+
+.lattice-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 1.2rem;
+}
+
+.lattice-badges img {
+  height: 19px;
+  width: auto;
+}
+
+/* --------------------------------------------------------------------------
+   Cards, stats and figures
+   -------------------------------------------------------------------------- */
+
+.md-typeset .grid.cards > ul > li,
+.md-typeset .lattice-cards > ul > li {
+  border: 1px solid var(--lattice-line);
+  border-radius: 10px;
+  background: var(--lattice-surface);
+  transition: border-color 150ms, transform 150ms, box-shadow 150ms;
+}
+
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--lattice-sage);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -24px rgba(34, 37, 31, 0.7);
+}
+
+.md-typeset .grid.cards .twemoji,
+.md-typeset .grid.cards .lg {
+  color: var(--lattice-moss);
+}
+
+.lattice-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 1px;
+  margin: 1.6rem 0;
+  border: 1px solid var(--lattice-line);
+  border-radius: 10px;
+  background: var(--lattice-line);
+  overflow: hidden;
+}
+
+.lattice-stats > div {
+  padding: 1.05rem 1.1rem;
+  background: var(--lattice-surface);
+}
+
+.lattice-stats dt,
+.lattice-stats .lattice-stats__label {
+  margin: 0 0 0.25rem;
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lattice-muted);
+}
+
+.lattice-stats dd,
+.lattice-stats .lattice-stats__value {
+  margin: 0;
+  font-family: var(--lattice-font-display);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  color: var(--lattice-ink);
+}
+
+.lattice-stats .lattice-stats__note {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.62rem;
+  color: var(--lattice-muted);
+}
+
+.md-typeset .lattice-figure {
+  margin: 1.8rem 0;
+  padding: 0.6rem 0.6rem 0.5rem;
+  border: 1px solid var(--lattice-line);
+  border-radius: 12px;
+  background: var(--lattice-surface);
+}
+
+.md-typeset .lattice-figure img {
+  border-radius: 6px;
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.md-typeset .lattice-figure figcaption,
+.md-typeset .lattice-caption {
+  padding: 0.6rem 0.5rem 0.2rem;
+  font-size: 0.64rem;
+  line-height: 1.5;
+  color: var(--lattice-muted);
+  border-top: 1px solid var(--lattice-line);
+  margin-top: 0.55rem;
+}
+
+.lattice-diagram {
+  margin: 1.6rem 0;
+  padding: 0.9rem;
+  border: 1px solid var(--lattice-line);
+  border-radius: 12px;
+  background: var(--lattice-surface);
+  overflow-x: auto;
+}
+
+.lattice-diagram svg {
+  display: block;
+  width: 100%;
+  min-width: 34rem;
+  height: auto;
+}
+
+/* --------------------------------------------------------------------------
+   Tables
+   -------------------------------------------------------------------------- */
+
+.md-typeset table:not([class]) {
+  border: 1px solid var(--lattice-line);
+  border-radius: 8px;
+  background: var(--lattice-surface);
+  box-shadow: none;
+  font-size: 0.7rem;
+  overflow: hidden;
+}
+
+.md-typeset table:not([class]) th {
+  background: var(--lattice-paper);
+  color: var(--lattice-ink);
+  font-weight: 650;
+  font-size: 0.62rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--lattice-line);
+  vertical-align: bottom;
+}
+
+.md-typeset table:not([class]) td {
+  border-top: 1px solid var(--lattice-line);
+  vertical-align: top;
+}
+
+.md-typeset table:not([class]) tr:hover {
+  background: rgba(201, 206, 196, 0.16);
+}
+
+.md-typeset table:not([class]) td:first-child,
+.md-typeset table:not([class]) th:first-child {
+  padding-left: 0.9rem;
+}
+
+.md-typeset table:not([class]) td:last-child,
+.md-typeset table:not([class]) th:last-child {
+  padding-right: 0.9rem;
+}
+
+/* --------------------------------------------------------------------------
+   Code
+   -------------------------------------------------------------------------- */
+
+.md-typeset code {
+  font-family: var(--lattice-font-mono);
+  font-size: 0.72em;
+  padding: 0.15em 0.35em;
+  border-radius: 4px;
+  background: var(--md-code-bg-color);
+  border: 1px solid var(--lattice-line);
+}
+
+.md-typeset pre > code {
+  border: none;
+  background: transparent;
+  font-size: 0.7rem;
+  line-height: 1.62;
+}
+
+.md-typeset .highlight {
+  border: 1px solid var(--lattice-line);
+  border-radius: 10px;
+  background: var(--md-code-bg-color);
+  overflow: hidden;
+}
+
+.md-typeset .highlight > pre {
+  margin: 0;
+}
+
+.md-typeset .highlighttable .linenos {
+  background: transparent;
+  color: var(--lattice-muted);
+  border-right: 1px solid var(--lattice-line);
+}
+
+.md-typeset .highlight .md-clipboard {
+  color: var(--lattice-muted);
+}
+
+.md-typeset .highlight .md-clipboard:hover {
+  color: var(--lattice-moss);
+}
+
+/* --------------------------------------------------------------------------
+   Admonitions
+   -------------------------------------------------------------------------- */
+
+.md-typeset .admonition,
+.md-typeset details {
+  border-radius: 10px;
+  border-width: 1px;
+  border-left-width: 3px;
+  border-color: var(--lattice-line);
+  border-left-color: var(--lattice-moss);
+  background: var(--lattice-surface);
+  box-shadow: none;
+  font-size: 0.72rem;
+}
+
+.md-typeset .admonition-title,
+.md-typeset summary {
+  background: rgba(201, 206, 196, 0.18);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.md-typeset .admonition.note,
+.md-typeset details.note {
+  border-left-color: var(--lattice-moss);
+}
+
+.md-typeset .admonition.tip,
+.md-typeset details.tip {
+  border-left-color: #4f7d5b;
+}
+
+.md-typeset .admonition.warning,
+.md-typeset details.warning {
+  border-left-color: #a8762f;
+}
+
+.md-typeset .admonition.example,
+.md-typeset details.example {
+  border-left-color: #5a6f8a;
+}
+
+/* --------------------------------------------------------------------------
+   Footer
+   -------------------------------------------------------------------------- */
+
+.md-footer {
+  background: #22251f;
+}
+
+[data-md-color-scheme="slate"] .md-footer {
+  background: #0e100b;
+}
+
+.md-footer-meta {
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.md-copyright {
+  font-size: 0.6rem;
+  color: rgba(236, 233, 228, 0.72);
+}
+
+.md-footer__link {
+  opacity: 0.9;
+}
+
+.md-social__link svg {
+  fill: rgba(236, 233, 228, 0.8);
+}
+
+/* --------------------------------------------------------------------------
+   API reference tweaks
+   -------------------------------------------------------------------------- */
+
+.md-typeset .doc-heading,
+.md-typeset h2.doc-heading,
+.md-typeset h3.doc-heading,
+.md-typeset h4.doc-heading,
+.md-typeset h5.doc-heading {
+  font-family: var(--lattice-font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0;
+  border-bottom: none;
+  margin: 1.8em 0 0.4em;
+}
+
+.md-typeset .doc-heading code {
+  border: none;
+  background: transparent;
+  font-size: 0.86em;
+  padding: 0;
+  color: var(--lattice-ink);
+}
+
+.md-typeset .doc-object .doc-contents > p:first-child,
+.md-typeset .doc-signature {
+  font-size: 0.7rem;
+}
+
+.md-typeset .doc-signature {
+  background: var(--md-code-bg-color);
+  border: 1px solid var(--lattice-line);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  overflow-x: auto;
+}
+
+.md-typeset .doc-signature pre {
+  margin: 0;
+}
+
+/* Small screens */
+
+@media screen and (max-width: 76.1875em) {
+  .md-nav--primary .md-nav__title {
+    background: var(--lattice-paper);
+    color: var(--lattice-ink);
+  }
+}
+
+@media screen and (max-width: 44.9375em) {
+  .lattice-hero {
+    padding: 1.8rem 1.2rem;
+  }
+
+  .lattice-hero h1 {
+    font-size: 1.85rem;
+  }
+
+  .md-typeset {
+    font-size: 0.75rem;
+  }
+}
