@@ -19,8 +19,7 @@ def main() -> None:
     y = 100 + 4 * X[:, 0] - 3 * X[:, 1] + rng.normal(scale=1.75, size=len(X))
     X_train, X_test, y_train, _ = train_test_split(X, y, random_state=64)
     regressor = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=4, kv_cache=True, random_state=64,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True, random_state=64,
     ).fit(X_train, y_train)
 
     distribution = predict_mixture_distribution(regressor, X_test[:5])

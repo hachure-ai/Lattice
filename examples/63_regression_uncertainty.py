@@ -20,8 +20,7 @@ def main() -> None:
     y = 100 + 4 * X[:, 0] - 3 * X[:, 1] + noise
     X_train, X_test, y_train, _ = train_test_split(X, y, random_state=63)
     regressor = LatticeRegressor(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=4, kv_cache=True, random_state=63,
+        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2, kv_cache=True, random_state=63,
     ).fit(X_train, y_train)
 
     uncertainty = predict_regression_uncertainty(regressor, X_test, batch_rows=10)
