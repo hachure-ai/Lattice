@@ -19,6 +19,11 @@ class LabelShiftClassifier:
     This method assumes that features conditional on class follow the same
     distribution in both domains and that source probabilities are calibrated.
     The underlying classifier remains reusable across target domains.
+
+    A class that is absent from the target sample drives its estimate toward
+    zero only in the limit, so the fit typically stops at ``max_iter`` with
+    ``converged_`` false and a small positive prior. Check ``converged_``
+    before trusting ``target_prior_``.
     """
 
     def __init__(self, classifier, *, max_iter: int = 200, tol: float = 1e-7):
