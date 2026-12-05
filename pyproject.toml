@@ -56,6 +56,7 @@ text = ["pandas"]
 all = [
     "hachure-lattice[test]",
 ]
+temporal = ["pandas>=2"]
 
 [build-system]
 requires = ["hatchling>=1.26.1"]  # https://github.com/pypa/hatch/issues/1818
