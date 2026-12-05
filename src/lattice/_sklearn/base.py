@@ -15,10 +15,12 @@ import numpy as np
 import torch
 
 import sklearn
-from sklearn.base import BaseEstimator
+from sklearn.base import BaseEstimator, clone
 from sklearn.utils.validation import check_is_fitted
 
 from lattice import InferenceConfig
+
+from .sklearn_utils import _num_samples, validate_data
 
 
 MODEL_IMPLEMENTATIONS = {
@@ -172,6 +174,11 @@ def _check_version_compatibility(metadata: dict) -> None:
                 UserWarning,
                 stacklevel=3,
             )
+
+
+def _take_rows(values, rows):
+    """Index rows of an array, frame or other row-indexable container."""
+    return values.iloc[rows] if hasattr(values, "iloc") else values[rows]
 
 
 class LatticeBaseEstimator(BaseEstimator):
@@ -389,6 +396,140 @@ class LatticeBaseEstimator(BaseEstimator):
         if hasattr(generator, "iter_transform"):
             return generator.iter_transform(X, mode, feature_mask)
         return generator.transform(X, mode=mode, feature_mask=feature_mask).items()
+
+    def get_embeddings(
+        self, X, y=None, *, per_member: bool = False, n_fold: int = 1
+    ) -> np.ndarray:
+        """Return context-conditioned row embeddings for query samples.
+
+        The classifier and regressor use their fitted preprocessing, ensemble
+        views and labeled context to compute representations after the row
+        interaction stage, before the final in-context prediction stage. Use
+        held-out queries when evaluating a downstream model that uses these
+        representations.
+
+        By default the output has shape ``(n_samples, n_members * embedding_dim)``
+        with the member embeddings concatenated. With ``per_member=True`` the
+        output has shape ``(n_samples, n_members, embedding_dim)``. The member
+        order and coordinate system belong to this fitted estimator.
+
+        Parameters
+        ----------
+        X : array-like of shape (n_samples, n_features)
+            Query rows.
+
+        y : array-like of shape (n_samples,), default=None
+            Labels of ``X``. Required when ``n_fold >= 2`` and ignored otherwise.
+
+        per_member : bool, default=False
+            Keep the member axis instead of concatenating the members.
+
+        n_fold : int, default=1
+            ``1`` embeds every row with the single fitted context, so training
+            rows appear in their own context. ``n_fold >= 2`` cross-fits ``X``:
+            rows are split into ``n_fold`` folds and each fold is embedded by a
+            model fitted on the remaining folds, so no row sees itself. Use the
+            folded form for the rows a downstream model is trained on; held-out
+            queries should keep ``n_fold=1`` so they see the full context.
+            Cross-fitting costs ``n_fold`` extra fits.
+        """
+        check_is_fitted(self)
+        if n_fold is None:
+            n_fold = 1
+        if isinstance(n_fold, bool) or not isinstance(n_fold, (int, np.integer)) or n_fold < 1:
+            raise ValueError(f"n_fold must be 1 or an integer >= 2, got {n_fold!r}")
+        if n_fold == 1:
+            return self._row_embeddings(X, per_member=per_member)
+        if y is None:
+            raise ValueError("n_fold >= 2 requires y so that the folds can be cross-fitted")
+
+        from sklearn.model_selection import KFold, StratifiedKFold
+
+        X = validate_data(self, X, reset=False, skip_check_array=True)
+        n_samples = _num_samples(X)
+        if n_samples == 0:
+            raise ValueError("get_embeddings requires at least one query row")
+        if n_fold > n_samples:
+            raise ValueError(f"n_fold={n_fold} exceeds the number of rows ({n_samples})")
+        labels = np.asarray(y)
+        if labels.ndim > 1 and labels.shape[1] == 1:
+            labels = labels.ravel()
+        if labels.ndim != 1 or labels.shape[0] != n_samples:
+            raise ValueError(
+                f"y must hold one label per row of X, got {labels.shape} for {n_samples} rows"
+            )
+
+        random_state = getattr(self, "random_state", None)
+        if getattr(self, "classes_", None) is not None:
+            splitter = StratifiedKFold(
+                n_splits=int(n_fold), shuffle=True, random_state=random_state
+            )
+        else:
+            splitter = KFold(n_splits=int(n_fold), shuffle=True, random_state=random_state)
+
+        embeddings = None
+        for fit_rows, query_rows in splitter.split(X, labels):
+            fold_model = clone(self).fit(_take_rows(X, fit_rows), labels[fit_rows])
+            fold_embeddings = fold_model._row_embeddings(
+                _take_rows(X, query_rows), per_member=per_member
+            )
+            if embeddings is None:
+                embeddings = np.empty(
+                    (n_samples,) + fold_embeddings.shape[1:], dtype=fold_embeddings.dtype
+                )
+            embeddings[query_rows] = fold_embeddings
+        return embeddings
+
+    def _row_embeddings(self, X, *, per_member: bool = False) -> np.ndarray:
+        """Embed query rows with the single fitted context (see get_embeddings)."""
+        from .adaptive_batching import predict
+
+        X = validate_data(self, X, reset=False, skip_check_array=True)
+        if _num_samples(X) == 0:
+            raise ValueError("get_embeddings requires at least one query row")
+        cached = getattr(self, "model_kv_cache_", None) is not None
+        if not cached and getattr(self.ensemble_generator_, "X_", None) is None:
+            raise RuntimeError("Row embeddings require a fitted context or KV cache")
+
+        old_threads = torch.get_num_threads()
+        old_cache = self.model_._cache
+        if self.n_jobs is not None:
+            cores = os.cpu_count() or 1
+            threads = (
+                min(cores, self.n_jobs)
+                if self.n_jobs > 0
+                else max(1, cores + 1 + self.n_jobs)
+            )
+            torch.set_num_threads(threads)
+
+        outputs = []
+        try:
+            self._move_cache_to_device(for_inference=True)
+            encoded = self.X_encoder_.transform(X)
+            for key, values in self._ensemble_data(encoded, mode="test" if cached else "both"):
+                shuffles = (
+                    self.ensemble_generator_.feature_shuffles_[key]
+                    if not cached and self.model_.max_classes > 0
+                    else None
+                )
+                outputs.append(
+                    predict(
+                        self,
+                        values[0],
+                        y=None if cached else values[1],
+                        shuffles=shuffles,
+                        masks=self._ensemble_cat_masks(key),
+                        cache=self.model_kv_cache_[key] if cached else None,
+                        return_row_embeddings=True,
+                    )
+                )
+        finally:
+            self.model_._cache = old_cache
+            if self.n_jobs is not None:
+                torch.set_num_threads(old_threads)
+
+        embeddings = np.concatenate(outputs, axis=0).transpose(1, 0, 2)
+        return embeddings if per_member else embeddings.reshape(len(embeddings), -1)
 
     def _ensemble_cat_masks(self, key, feature_mask=None):
         # Base LatticeModel does not consume the mask. Do not change its legacy calls.

@@ -475,6 +475,8 @@ class LatticeModel(nn.Module):
         softmax_temperature: float = 0.9,
         inference_config: Optional[InferenceConfig] = None,
         cat_mask: Optional[Tensor] = None,
+        *,
+        return_row_embeddings: bool = False,
     ) -> Tensor:
         """Column-wise embedding -> row-wise interaction -> dataset-wise in-context learning.
 
@@ -508,6 +510,9 @@ class LatticeModel(nn.Module):
 
         inference_config : Optional[InferenceConfig], default=None
             Inference configuration.
+
+        return_row_embeddings : bool, default=False
+            Return query row representations before the ICL transformer.
 
         Returns
         -------
@@ -548,6 +553,9 @@ class LatticeModel(nn.Module):
                 representations = self.row_interactor(
                     embeddings, mgr_config=_stage_config(inference_config.ROW_CONFIG, embeddings.device)
                 )
+
+        if return_row_embeddings:
+            return representations[:, train_size:]
 
         # Dataset-wise in-context learning
         with stage_on_device(self.icl_predictor, representations.device):
@@ -766,6 +774,8 @@ class LatticeModel(nn.Module):
         cache_mode: str = "kv",
         inference_config: Optional[InferenceConfig] = None,
         cat_mask: Optional[Tensor] = None,
+        *,
+        return_row_embeddings: bool = False,
     ) -> Optional[Tensor]:
         """Forward pass with caching support for efficient inference.
 
@@ -828,6 +838,9 @@ class LatticeModel(nn.Module):
         inference_config : Optional[InferenceConfig], default=None
             Inference configuration.
 
+        return_row_embeddings : bool, default=False
+            Return query row representations when reusing an existing cache.
+
         Returns
         -------
         Optional[Tensor]
@@ -849,6 +862,9 @@ class LatticeModel(nn.Module):
 
         if use_cache == store_cache:
             raise ValueError("Exactly one of use_cache or store_cache must be True")
+
+        if return_row_embeddings and not use_cache:
+            raise ValueError("Cached row embeddings require an existing cache")
 
         if cache_mode not in ("kv", "repr"):
             raise ValueError(f"cache_mode must be 'kv' or 'repr', got '{cache_mode}'")
@@ -911,6 +927,9 @@ class LatticeModel(nn.Module):
                 representations = self.row_interactor(
                     embeddings, mgr_config=_stage_config(inference_config.ROW_CONFIG, stage_device)
                 )
+
+        if return_row_embeddings:
+            return representations
 
         # Dataset-wise in-context learning
         with stage_on_device(self.icl_predictor, representations.device):
