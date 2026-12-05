@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 <section class="lattice-hero">
   <span class="lattice-hero__eyebrow">Tabular foundation models</span>
   <h1>Predict any table <em>in context</em>, without training.</h1>
