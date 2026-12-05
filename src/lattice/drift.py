@@ -1,13 +1,18 @@
 """Compare incoming input features with a reference table."""
 
 from collections import Counter
-from collections.abc import Hashable, Sequence
+from collections.abc import Hashable, Iterable
 from dataclasses import dataclass
 from math import fsum
 from numbers import Integral
 from typing import Literal
 
 import numpy as np
+
+try:  # pandas stays optional; array inputs work without it
+    import pandas as pd
+except ImportError:  # pragma: no cover - exercised only in numpy-only installs
+    pd = None
 
 
 @dataclass(frozen=True)
@@ -26,14 +31,15 @@ def feature_drift_report(
     reference,
     current,
     *,
-    categorical_features: Sequence[Hashable] | None = None,
+    categorical_features: Hashable | Iterable[Hashable] | None = None,
 ) -> tuple[FeatureDrift, ...]:
     """Compare two nonempty tables with the same features in the same order.
 
     For a pandas DataFrame, categorical features are inferred from the reference
     dtypes. Real integer and floating-point columns are numeric. For arrays,
     features default to numeric. ``categorical_features`` adds categorical
-    overrides using DataFrame column labels or zero-based array indices.
+    overrides using DataFrame column labels or zero-based array indices. A
+    single label or index may be passed directly instead of in a sequence.
 
     Numeric distances are empirical Kolmogorov–Smirnov statistics. Categorical
     distances are total variation distances. Both range from zero to one and
@@ -63,7 +69,16 @@ def feature_drift_report(
     if len(reference) == 0 or len(current) == 0 or not features:
         raise ValueError("reference and current must each contain rows and features")
 
-    categories = () if categorical_features is None else tuple(categorical_features)
+    if categorical_features is None:
+        categories = ()
+    elif isinstance(categorical_features, (str, bytes)) or not isinstance(categorical_features, Iterable):
+        categories = (categorical_features,)
+    else:
+        try:
+            is_single_label = categorical_features in features
+        except (TypeError, ValueError):
+            is_single_label = False
+        categories = (categorical_features,) if is_single_label else tuple(categorical_features)
     if not is_frame and any(
         not isinstance(feature, Integral) or isinstance(feature, (bool, np.bool_))
         for feature in categories
@@ -110,12 +125,19 @@ def feature_drift_report(
 
 
 def _observed_values(column):
-    return [
-        value
-        for value in column
-        if value is not None
-        and not (isinstance(value, (float, np.floating)) and np.isnan(value))
-    ]
+    return [value for value in column if not _is_missing(value)]
+
+
+def _is_missing(value):
+    if value is None:
+        return True
+    if pd is not None:
+        try:
+            missing = pd.isna(value)
+        except (TypeError, ValueError):
+            return False
+        return isinstance(missing, (bool, np.bool_)) and bool(missing)
+    return isinstance(value, (float, np.floating)) and np.isnan(value)
 
 
 def _numeric_drift(reference, current, feature):
