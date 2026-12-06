@@ -23,7 +23,7 @@ estimator; they share one implementation in the private base class.
 
 ::: lattice.LatticeClassifier
     options:
-      heading_level: 2
+      heading_level: 3
       inherited_members: true
       members:
         - fit
@@ -36,7 +36,7 @@ estimator; they share one implementation in the private base class.
 
 ::: lattice.LatticeRegressor
     options:
-      heading_level: 2
+      heading_level: 3
       inherited_members: true
       members:
         - fit
@@ -47,15 +47,15 @@ estimator; they share one implementation in the private base class.
 
 ::: lattice.explain.inspection.grouped_permutation_importance
     options:
-      heading_level: 2
+      heading_level: 3
 
 ::: lattice.evaluate.optimization.expected_improvement
     options:
-      heading_level: 2
+      heading_level: 3
 
 ::: lattice.data.schema.InputSchema
     options:
-      heading_level: 2
+      heading_level: 3
       members:
         - infer
         - validate
@@ -64,8 +64,8 @@ estimator; they share one implementation in the private base class.
 
 ::: lattice.data.schema.ColumnSchema
     options:
-      heading_level: 2
+      heading_level: 3
 
 ::: lattice.data.schema.SchemaIssue
     options:
-      heading_level: 2
+      heading_level: 3
