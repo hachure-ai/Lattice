@@ -10,6 +10,16 @@ import torch
 from .adaptive_batching import predict
 
 
+def align_member_scores(outputs, shuffles):
+    """Restore the fitted classifier's class order for each ensemble member."""
+    if len(shuffles) != len(outputs):
+        raise ValueError("Expected one class permutation per ensemble member")
+    classes = outputs.shape[-1]
+    indices = np.stack([np.arange(classes) if shuffle is None else shuffle for shuffle in shuffles])
+    indices = torch.as_tensor(indices, device=outputs.device)
+    return outputs.gather(-1, indices[:, None, :].expand_as(outputs))
+
+
 def aggregate_scores(outputs, shuffles, *, average_logits, temperature, return_logits=False):
     """Align all member class permutations and average on the execution device.
 
@@ -17,12 +27,7 @@ def aggregate_scores(outputs, shuffles, *, average_logits, temperature, return_l
     members were averaged as logits; otherwise the returned scores are
     log-probabilities.
     """
-    if len(shuffles) != len(outputs):
-        raise ValueError("Expected one class permutation per ensemble member")
-    classes = outputs.shape[-1]
-    indices = np.stack([np.arange(classes) if shuffle is None else shuffle for shuffle in shuffles])
-    indices = torch.as_tensor(indices, device=outputs.device)
-    aligned = outputs.gather(-1, indices[:, None, :].expand_as(outputs))
+    aligned = align_member_scores(outputs, shuffles)
     average = aligned.mean(dim=0, dtype=torch.float32)
     if not average_logits:
         average = average / average.sum(dim=-1, keepdim=True)
