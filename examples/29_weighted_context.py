@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeClassifier
-from lattice.weighted_context import fit_weighted_context
+from lattice.context.weighted_context import fit_weighted_context
 
 
 def main() -> None:

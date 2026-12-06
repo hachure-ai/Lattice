@@ -7,9 +7,9 @@ Everything importable from `lattice`:
 | [`LatticeClassifier`](#lattice.LatticeClassifier) | in-context classification |
 | [`LatticeRegressor`](#lattice.LatticeRegressor) | in-context regression and quantiles |
 | [`InferenceConfig`](inference-config.md) | per-stage inference configuration |
-| [`grouped_permutation_importance`](#lattice.inspection.grouped_permutation_importance) | grouped attribution |
-| [`expected_improvement`](#lattice.optimization.expected_improvement) | acquisition scores for candidate selection |
-| [`InputSchema`](#lattice.schema.InputSchema) | input contract inference and validation |
+| [`grouped_permutation_importance`](#lattice.explain.inspection.grouped_permutation_importance) | grouped attribution |
+| [`expected_improvement`](#lattice.evaluate.optimization.expected_improvement) | acquisition scores for candidate selection |
+| [`InputSchema`](#lattice.data.schema.InputSchema) | input contract inference and validation |
 
 ```python
 import lattice
@@ -45,15 +45,15 @@ estimator; they share one implementation in the private base class.
         - load
         - set_inference_device
 
-::: lattice.inspection.grouped_permutation_importance
+::: lattice.explain.inspection.grouped_permutation_importance
     options:
       heading_level: 2
 
-::: lattice.optimization.expected_improvement
+::: lattice.evaluate.optimization.expected_improvement
     options:
       heading_level: 2
 
-::: lattice.schema.InputSchema
+::: lattice.data.schema.InputSchema
     options:
       heading_level: 2
       members:
@@ -62,10 +62,10 @@ estimator; they share one implementation in the private base class.
         - to_dict
         - from_dict
 
-::: lattice.schema.ColumnSchema
+::: lattice.data.schema.ColumnSchema
     options:
       heading_level: 2
 
-::: lattice.schema.SchemaIssue
+::: lattice.data.schema.SchemaIssue
     options:
       heading_level: 2

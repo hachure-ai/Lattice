@@ -9,7 +9,7 @@ from sklearn.metrics import mean_absolute_error, mean_pinball_loss
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.finetuning import finetune_regressor
+from lattice.adapt.finetuning import finetune_regressor
 
 
 def main():

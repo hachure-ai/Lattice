@@ -7,7 +7,7 @@ from sklearn.datasets import load_wine
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.self_training import fit_self_training
+from lattice.adapt.self_training import fit_self_training
 
 
 def main():

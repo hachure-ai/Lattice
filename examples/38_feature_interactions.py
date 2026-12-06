@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.interactions import feature_interactions
+from lattice.explain.interactions import feature_interactions
 
 
 def main():

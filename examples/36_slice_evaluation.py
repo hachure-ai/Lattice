@@ -9,7 +9,7 @@ from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.slices import evaluate_slices
+from lattice.evaluate.slices import evaluate_slices
 
 
 def main():

@@ -4,7 +4,7 @@ import json
 
 import pandas as pd
 
-from lattice.schema import InputSchema
+from lattice.data.schema import InputSchema
 
 
 def main():

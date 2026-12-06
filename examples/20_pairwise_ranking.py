@@ -7,7 +7,7 @@ import numpy as np
 from sklearn.metrics import ndcg_score
 
 from lattice import LatticeClassifier
-from lattice.ranking import PairwiseRanker
+from lattice.evaluate.ranking import PairwiseRanker
 
 
 def main() -> None:

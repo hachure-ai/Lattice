@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.target_transform import TargetTransformedRegressor
+from lattice.adapt.target_transform import TargetTransformedRegressor
 
 
 def main() -> None:

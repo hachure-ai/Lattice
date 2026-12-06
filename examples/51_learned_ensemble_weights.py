@@ -11,7 +11,7 @@ from sklearn.metrics import mean_squared_error
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.ensemble_weights import learn_ensemble_weights
+from lattice.ensemble.ensemble_weights import learn_ensemble_weights
 
 
 def main():

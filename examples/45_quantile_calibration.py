@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.quantile_calibration import PITCalibratedRegressor
+from lattice.prediction.quantile_calibration import PITCalibratedRegressor
 
 
 def main():

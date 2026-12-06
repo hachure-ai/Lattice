@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 
-from lattice.drift import feature_drift_report
+from lattice.data.drift import feature_drift_report
 
 
 def main():

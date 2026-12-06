@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.survival import DiscreteTimeSurvival
+from lattice.prediction.survival import DiscreteTimeSurvival
 
 
 def main() -> None:

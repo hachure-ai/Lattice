@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.context_influence import context_influence
+from lattice.explain.context_influence import context_influence
 
 
 def main():

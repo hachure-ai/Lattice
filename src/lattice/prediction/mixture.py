@@ -7,8 +7,8 @@ from numbers import Integral
 import numpy as np
 import torch
 
-from . import LatticeRegressor
-from .ensemble_members import predict_ensemble_members
+from .. import LatticeRegressor
+from ..ensemble.ensemble_members import predict_ensemble_members
 from .uncertainty import _finite_array, _normalized_weights
 
 __all__ = ["MixturePredictiveDistribution", "predict_mixture_distribution"]

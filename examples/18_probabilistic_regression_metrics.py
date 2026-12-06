@@ -10,7 +10,7 @@ from sklearn.datasets import load_diabetes
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.metrics import interval_metrics, quantile_metrics
+from lattice.evaluate.metrics import interval_metrics, quantile_metrics
 
 
 def main() -> None:

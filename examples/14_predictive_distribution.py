@@ -10,7 +10,7 @@ import numpy as np
 from sklearn.datasets import load_diabetes
 
 from lattice import LatticeRegressor
-from lattice.distributions import predict_distribution
+from lattice.prediction.distributions import predict_distribution
 
 
 def main() -> None:

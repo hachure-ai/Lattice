@@ -10,7 +10,7 @@ from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.retrieval import LocalContextClassifier
+from lattice.context.retrieval import LocalContextClassifier
 
 
 def main() -> None:

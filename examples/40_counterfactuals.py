@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.counterfactuals import find_counterfactuals
+from lattice.explain.counterfactuals import find_counterfactuals
 
 
 def main():

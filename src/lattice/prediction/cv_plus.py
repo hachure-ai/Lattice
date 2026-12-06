@@ -8,8 +8,8 @@ from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.model_selection import KFold
 from sklearn.utils.validation import check_is_fitted
 
-from . import LatticeRegressor
-from ._sklearn.sklearn_utils import validate_data
+from .. import LatticeRegressor
+from .._sklearn.sklearn_utils import validate_data
 
 
 class CVPlusRegressor(RegressorMixin, BaseEstimator):

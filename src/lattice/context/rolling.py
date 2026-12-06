@@ -8,7 +8,7 @@ from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin, clone
 from sklearn.utils.multiclass import unique_labels
 from sklearn.utils.validation import check_is_fitted
 
-from ._sklearn import LatticeClassifier, LatticeRegressor
+from .._sklearn import LatticeClassifier, LatticeRegressor
 
 
 @dataclass(frozen=True)

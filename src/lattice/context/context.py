@@ -8,7 +8,7 @@ from sklearn.utils import check_random_state
 from sklearn.utils.multiclass import unique_labels
 from sklearn.utils.validation import check_consistent_length, check_is_fitted
 
-from ._sklearn import LatticeClassifier, LatticeRegressor
+from .._sklearn import LatticeClassifier, LatticeRegressor
 
 
 def select_context_indices(y, *, max_rows: int, stratify: bool = False, random_state=42) -> np.ndarray:

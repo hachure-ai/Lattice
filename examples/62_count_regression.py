@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.counts import CountRegressor
+from lattice.prediction.counts import CountRegressor
 
 
 def main() -> None:

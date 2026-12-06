@@ -9,9 +9,9 @@ import numpy as np
 import torch
 from sklearn.utils import _safe_indexing
 
-from . import LatticeRegressor
-from ._sklearn.sklearn_utils import _num_samples
-from .ensemble_members import predict_ensemble_members
+from .. import LatticeRegressor
+from .._sklearn.sklearn_utils import _num_samples
+from ..ensemble.ensemble_members import predict_ensemble_members
 
 __all__ = ["RegressionUncertainty", "decompose_regression_uncertainty", "predict_regression_uncertainty"]
 

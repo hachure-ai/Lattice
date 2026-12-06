@@ -7,7 +7,7 @@ from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.effects import partial_dependence
+from lattice.explain.effects import partial_dependence
 
 
 def main() -> None:

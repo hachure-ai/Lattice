@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.anomaly import ConditionalAnomalyDetector
+from lattice.prediction.anomaly import ConditionalAnomalyDetector
 
 
 def main() -> None:

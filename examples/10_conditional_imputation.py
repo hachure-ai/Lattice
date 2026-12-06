@@ -10,7 +10,7 @@ import numpy as np
 from sklearn.datasets import load_diabetes
 
 from lattice import LatticeClassifier, LatticeRegressor
-from lattice.impute import LatticeImputer
+from lattice.context.impute import LatticeImputer
 
 
 def main() -> None:

@@ -7,7 +7,7 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.ordinal import OrdinalClassifier
+from lattice.prediction.ordinal import OrdinalClassifier
 
 LEVELS = ["low", "medium", "high", "critical"]
 

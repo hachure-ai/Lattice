@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.weighted_conformal import WeightedConformalRegressor
+from lattice.prediction.weighted_conformal import WeightedConformalRegressor
 
 
 def main():

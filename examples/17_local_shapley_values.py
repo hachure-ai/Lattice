@@ -10,7 +10,7 @@ from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.explain import permutation_shap_values
+from lattice.explain.explain import permutation_shap_values
 
 
 def main() -> None:

@@ -9,7 +9,7 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.pipeline import make_pipeline
 
 from lattice import LatticeRegressor
-from lattice.temporal import DateTimeColumnEncoder
+from lattice.data.temporal import DateTimeColumnEncoder
 
 
 def main() -> None:

@@ -9,7 +9,7 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.model_comparison import paired_bootstrap_comparison
+from lattice.evaluate.model_comparison import paired_bootstrap_comparison
 
 
 def main():

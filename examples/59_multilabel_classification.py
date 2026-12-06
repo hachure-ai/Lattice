@@ -7,7 +7,7 @@ from sklearn.metrics import f1_score
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.multilabel import MultilabelClassifier
+from lattice.prediction.multilabel import MultilabelClassifier
 
 LABELS = ("news", "sports", "technology")
 

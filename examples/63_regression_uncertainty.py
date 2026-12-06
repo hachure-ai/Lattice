@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.uncertainty import predict_regression_uncertainty
+from lattice.prediction.uncertainty import predict_regression_uncertainty
 
 
 def main() -> None:

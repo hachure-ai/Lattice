@@ -10,7 +10,7 @@ from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.distillation import distill_classifier
+from lattice.adapt.distillation import distill_classifier
 
 
 def batch_seconds(predict, X):

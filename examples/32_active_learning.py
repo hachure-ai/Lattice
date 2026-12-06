@@ -9,7 +9,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 from lattice import LatticeClassifier
-from lattice.active_learning import select_classification_queries
+from lattice.evaluate.active_learning import select_classification_queries
 
 
 def main() -> None:

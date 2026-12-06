@@ -11,7 +11,7 @@ from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.prediction_sets import ConformalClassifier
+from lattice.prediction.prediction_sets import ConformalClassifier
 
 
 def main() -> None:

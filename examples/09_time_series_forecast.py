@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.forecast import LatticeForecaster
+from lattice.evaluate.forecast import LatticeForecaster
 
 
 def main() -> None:
