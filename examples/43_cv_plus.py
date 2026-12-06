@@ -8,7 +8,7 @@ from sklearn.datasets import load_diabetes
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.cv_plus import CVPlusRegressor
+from lattice.prediction.cv_plus import CVPlusRegressor
 
 
 def main():

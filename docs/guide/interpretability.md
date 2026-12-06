@@ -56,7 +56,7 @@ shuffles a group of columns with the same row permutation, preserving the
 relationships inside the group:
 
 ```python
-from lattice.inspection import grouped_permutation_importance
+from lattice.explain.inspection import grouped_permutation_importance
 
 result = grouped_permutation_importance(
     clf,

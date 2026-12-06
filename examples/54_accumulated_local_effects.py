@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.ale import accumulated_local_effects
+from lattice.explain.ale import accumulated_local_effects
 
 
 def main():

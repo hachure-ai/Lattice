@@ -14,7 +14,7 @@ from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.utils.multiclass import check_classification_targets
 from torch.nn.functional import cross_entropy
 
-from . import LatticeClassifier, LatticeRegressor
+from .. import LatticeClassifier, LatticeRegressor
 
 
 @dataclass(frozen=True)

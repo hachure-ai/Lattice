@@ -7,7 +7,7 @@ import pandas as pd
 from sklearn.pipeline import make_pipeline
 
 from lattice import LatticeClassifier
-from lattice.text import TextColumnEncoder
+from lattice.data.text import TextColumnEncoder
 
 
 def main() -> None:

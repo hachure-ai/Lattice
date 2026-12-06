@@ -9,7 +9,7 @@ from sklearn.metrics import log_loss
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.finetuning import finetune_classifier
+from lattice.adapt.finetuning import finetune_classifier
 
 
 def main():

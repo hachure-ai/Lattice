@@ -11,7 +11,7 @@ from sklearn.metrics import log_loss
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.calibration import TemperatureScaledClassifier
+from lattice.decisions.calibration import TemperatureScaledClassifier
 
 
 def main() -> None:

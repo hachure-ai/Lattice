@@ -12,7 +12,7 @@ from sklearn.base import BaseEstimator, RegressorMixin, clone
 from sklearn.utils import _safe_indexing
 from sklearn.utils.validation import check_is_fitted
 
-from ._sklearn.sklearn_utils import _get_feature_names, _num_features, _num_samples, validate_data
+from .._sklearn.sklearn_utils import _get_feature_names, _num_features, _num_samples, validate_data
 
 __all__ = ["CountRegressor"]
 

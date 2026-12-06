@@ -7,7 +7,7 @@ import numpy as np
 from sklearn.metrics import log_loss
 
 from lattice import LatticeClassifier
-from lattice.label_shift import LabelShiftClassifier
+from lattice.adapt.label_shift import LabelShiftClassifier
 
 
 def main() -> None:

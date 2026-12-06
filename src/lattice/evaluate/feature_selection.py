@@ -9,7 +9,7 @@ from sklearn.base import clone, is_classifier
 from sklearn.model_selection import check_cv, cross_val_score
 from sklearn.utils.validation import check_consistent_length
 
-from . import LatticeClassifier, LatticeRegressor
+from .. import LatticeClassifier, LatticeRegressor
 
 
 @dataclass(frozen=True)

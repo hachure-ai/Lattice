@@ -1,14 +1,14 @@
 # Input schema validation
 
 A model that silently accepts anything is convenient in a notebook and dangerous in a
-pipeline. `lattice.schema` freezes what a table is supposed to look like, so a bad
+pipeline. `lattice.data.schema` freezes what a table is supposed to look like, so a bad
 batch fails before it reaches the model.
 
 ```python
 import json
 import pandas as pd
 
-from lattice.schema import InputSchema
+from lattice.data.schema import InputSchema
 
 reference = pd.DataFrame({
     "temperature": [16.0, 18.0, 23.0],
@@ -62,7 +62,7 @@ scalars, and duplicate column names are rejected at construction time.
 Column specs can also be written by hand when there is no reference frame:
 
 ```python
-from lattice.schema import ColumnSchema, InputSchema
+from lattice.data.schema import ColumnSchema, InputSchema
 
 schema = InputSchema((
     ColumnSchema("temperature", "numeric", allow_missing=False, minimum=-40, maximum=60),

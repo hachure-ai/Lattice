@@ -10,7 +10,7 @@ from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.inspection import grouped_permutation_importance
+from lattice.explain.inspection import grouped_permutation_importance
 
 
 def main() -> None:

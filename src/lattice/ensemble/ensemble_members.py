@@ -9,11 +9,11 @@ import torch
 from scipy.special import entr
 from sklearn.utils.validation import check_is_fitted
 
-from . import LatticeClassifier, LatticeRegressor
-from ._sklearn.adaptive_batching import predict
-from ._sklearn.classification_inference import align_member_scores
-from ._sklearn.regression_inference import restore_member_quantiles
-from ._sklearn.sklearn_utils import _num_samples, validate_data
+from .. import LatticeClassifier, LatticeRegressor
+from .._sklearn.adaptive_batching import predict
+from .._sklearn.classification_inference import align_member_scores
+from .._sklearn.regression_inference import restore_member_quantiles
+from .._sklearn.sklearn_utils import _num_samples, validate_data
 
 
 @dataclass(frozen=True)

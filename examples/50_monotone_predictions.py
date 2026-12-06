@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.monotonic import MonotoneConstraint, MonotonePredictor
+from lattice.adapt.monotonic import MonotoneConstraint, MonotonePredictor
 
 
 def main():

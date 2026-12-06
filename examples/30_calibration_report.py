@@ -7,7 +7,7 @@ from sklearn.datasets import load_wine
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.reliability import classification_calibration
+from lattice.decisions.reliability import classification_calibration
 
 
 def main() -> None:

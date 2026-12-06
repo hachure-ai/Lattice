@@ -12,7 +12,7 @@ from sklearn.metrics import accuracy_score
 from sklearn.preprocessing import MultiLabelBinarizer
 from sklearn.utils.validation import check_consistent_length, check_is_fitted
 
-from ._sklearn.sklearn_utils import _get_feature_names, _num_features, _num_samples, validate_data
+from .._sklearn.sklearn_utils import _get_feature_names, _num_features, _num_samples, validate_data
 
 __all__ = ["MultilabelClassifier"]
 

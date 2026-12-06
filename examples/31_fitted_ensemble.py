@@ -8,7 +8,7 @@ from sklearn.datasets import load_wine
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.ensembles import FittedClassifierEnsemble
+from lattice.ensemble.ensembles import FittedClassifierEnsemble
 
 
 def main() -> None:

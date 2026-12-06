@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.multioutput import MultiTargetRegressor
+from lattice.prediction.multioutput import MultiTargetRegressor
 
 
 def main() -> None:

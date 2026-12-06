@@ -13,7 +13,7 @@ from sklearn.datasets import load_iris
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.streaming import predict_file
+from lattice.data.streaming import predict_file
 
 
 def main() -> None:

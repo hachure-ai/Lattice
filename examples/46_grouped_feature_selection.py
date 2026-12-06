@@ -7,7 +7,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.feature_selection import select_feature_groups
+from lattice.evaluate.feature_selection import select_feature_groups
 
 
 def main():

@@ -11,7 +11,7 @@ from sklearn.metrics import fbeta_score, precision_score, recall_score
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.decision import BinaryDecisionThreshold
+from lattice.decisions.decision import BinaryDecisionThreshold
 
 
 def main() -> None:

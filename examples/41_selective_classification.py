@@ -7,7 +7,7 @@ from sklearn.datasets import load_digits
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeClassifier
-from lattice.abstention import calibrate_abstention
+from lattice.decisions.abstention import calibrate_abstention
 
 
 def main():

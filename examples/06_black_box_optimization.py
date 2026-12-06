@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.optimization import expected_improvement
+from lattice.evaluate.optimization import expected_improvement
 
 
 def objective(X: np.ndarray) -> np.ndarray:

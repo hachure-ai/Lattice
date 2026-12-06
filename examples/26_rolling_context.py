@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.rolling import RollingContextRegressor
+from lattice.context.rolling import RollingContextRegressor
 
 
 def main() -> None:

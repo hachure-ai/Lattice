@@ -7,7 +7,7 @@ import numpy as np
 from sklearn.base import BaseEstimator, clone
 
 from lattice import LatticeRegressor
-from lattice.backtest import rolling_origin_backtest
+from lattice.evaluate.backtest import rolling_origin_backtest
 
 
 class CalendarForecaster(BaseEstimator):

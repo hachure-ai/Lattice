@@ -9,7 +9,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 from lattice import LatticeClassifier
-from lattice.coreset import select_representative_context
+from lattice.context.coreset import select_representative_context
 
 
 def main():

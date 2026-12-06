@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.conditional_randomization import conditional_randomization_test
+from lattice.explain.conditional_randomization import conditional_randomization_test
 
 
 def main():

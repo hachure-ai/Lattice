@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.sampling import ConditionalTabularSampler
+from lattice.context.sampling import ConditionalTabularSampler
 
 
 def main() -> None:

@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.model_selection import train_test_split
 
 from lattice import LatticeRegressor
-from lattice.mixture import predict_mixture_distribution
+from lattice.prediction.mixture import predict_mixture_distribution
 
 
 def main() -> None:

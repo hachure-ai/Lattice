@@ -6,7 +6,7 @@ short, while leaving the actual optimization loop to you.
 
 ```python
 from lattice import LatticeRegressor
-from lattice.optimization import expected_improvement
+from lattice.evaluate.optimization import expected_improvement
 
 reg = LatticeRegressor(kv_cache=True, n_estimators=2, device="cpu")
 reg.fit(X_observed, y_observed)
@@ -43,7 +43,7 @@ integer, and `direction` one of `"minimize"` or `"maximize"`.
 import numpy as np
 
 from lattice import LatticeRegressor
-from lattice.optimization import expected_improvement
+from lattice.evaluate.optimization import expected_improvement
 
 
 def objective(X: np.ndarray) -> np.ndarray:
