@@ -22,6 +22,8 @@ def main():
         model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
         kv_cache=True,
     ).fit(X_train, y_train)
+    # Per-view probabilities: averaging them is not predict_proba here, since
+    # average_logits combines member logits before the softmax.
     result = predict_ensemble_members(model, X_test)
     predictions = model.predict(X_test)
     for row in np.argsort(-result.disagreement)[:5]:

@@ -47,7 +47,11 @@ def predict_ensemble_members(
 
     Classifier probabilities have shape ``(n_rows, n_members, n_classes)``.
     The class axis follows ``classes_``. Disagreement is the entropy of the
-    mean probabilities minus the mean of the member entropies.
+    mean probabilities minus the mean of the member entropies. When
+    ``average_logits`` is true the estimator averages member logits before the
+    softmax, so averaging these probabilities does not reproduce
+    ``predict_proba``; the two coincide when members are averaged on the
+    probability scale (``average_logits=False``).
 
     Regressor means have shape ``(n_rows, n_members)`` in original target
     units. The summary uses the population standard deviation across members.
