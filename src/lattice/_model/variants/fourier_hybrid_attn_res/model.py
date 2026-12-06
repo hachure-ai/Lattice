@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from lattice._model_attn_res import LatticeAttnRes
-from lattice._model_fourier_hybrid.embedding import HybridFourierFeatureEmbedding
-from lattice._model_gated.attention import GatedMultiheadAttention
+from lattice._model.variants.attn_res import LatticeAttnRes
+from lattice._model.variants.fourier_hybrid.embedding import HybridFourierFeatureEmbedding
+from lattice._model.variants.gated.attention import GatedMultiheadAttention
 
 
 class LatticeFourierHybridAttnRes(LatticeAttnRes):

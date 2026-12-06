@@ -101,7 +101,7 @@ def _fused_selftest(device):
 
 
 def _supports_cached_qk(row):
-    from lattice._model_interleave.row import InterleavedRowInteraction
+    from lattice._model.variants.interleave.row import InterleavedRowInteraction
 
     if not isinstance(row, InterleavedRowInteraction):
         return False

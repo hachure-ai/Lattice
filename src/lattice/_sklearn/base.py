@@ -24,7 +24,7 @@ from .sklearn_utils import _num_samples, validate_data
 
 
 MODEL_IMPLEMENTATIONS = {
-    "lattice_fourier_hybrid_attn-res-interleave": ("_model_interleave", "LatticeInterleave"),
+    "lattice_fourier_hybrid_attn-res-interleave": ("_model.variants.interleave", "LatticeInterleave"),
 }
 
 #: Hugging Face Hub repositories that host the released checkpoints.

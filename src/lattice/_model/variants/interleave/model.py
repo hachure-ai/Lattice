@@ -7,7 +7,7 @@ from typing import List, Optional
 from torch import nn
 from torch import Tensor
 
-from lattice._model_fourier_hybrid_attn_res import LatticeFourierHybridAttnRes
+from lattice._model.variants.fourier_hybrid_attn_res import LatticeFourierHybridAttnRes
 
 from .row import InterleavedRowInteraction
 

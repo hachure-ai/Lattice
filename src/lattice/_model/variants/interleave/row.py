@@ -30,8 +30,8 @@ import torch
 from torch import nn, Tensor
 from torch.utils.checkpoint import checkpoint
 
-from .._model.inference_config import _default_max_batch_cells
-from .._model.kv_cache import KVCache, KVCacheEntry
+from lattice._model.inference_config import _default_max_batch_cells
+from lattice._model.kv_cache import KVCache, KVCacheEntry
 
 
 def _cell_budget(mgr_config=None) -> int:

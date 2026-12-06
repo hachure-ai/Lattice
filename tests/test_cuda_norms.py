@@ -11,7 +11,7 @@ from lattice._model._fast_cell import fused_norm, make_rope_norm
 from lattice._model._fast_fused import fused_swiglu, fused_swiglu_forward, pack_projection_pair, packed_swiglu_forward
 from lattice._model.kv_cache import KVCache
 from lattice._model.layers import InducedSelfAttentionBlock, MultiheadAttentionBlock, SwiGLU
-from lattice._model_interleave.row import InterleavedRowInteraction
+from lattice._model.variants.interleave.row import InterleavedRowInteraction
 from lattice._model._fast_norm214 import HAS_FUSED_RMS_NORM, layer_norm_forward
 from lattice._model.norms import QKRMSNorm
 from lattice._model.rope import RotaryEmbedding

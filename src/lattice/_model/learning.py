@@ -877,7 +877,7 @@ class ICLearning(nn.Module):
             R=R, icl_cache=icl_cache, y_train=y_train, use_cache=use_cache, store_cache=store_cache
         )
         if cache_only:
-            from lattice._model_attn_res.encoders import AttnResEncoder
+            from lattice._model.variants.attn_res.encoders import AttnResEncoder
 
             if (store_cache and not self.training and R.shape[1] == y_train.shape[1]
                     and isinstance(self.tf_icl, AttnResEncoder)):
