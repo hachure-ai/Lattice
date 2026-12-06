@@ -20,7 +20,7 @@ def main():
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42, stratify=y)
     model = LatticeClassifier(
         model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
-        n_estimators=8, kv_cache=True,
+        kv_cache=True,
     ).fit(X_train, y_train)
     result = predict_ensemble_members(model, X_test)
     predictions = model.predict(X_test)
