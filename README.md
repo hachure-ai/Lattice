@@ -66,6 +66,26 @@ Harness (bottom).*
 Overall Elo from [Table 1 of the paper](https://arxiv.org/html/2612.02229v1#S4.T1).
 Each benchmark uses its own rating scale.
 
+## Capabilities
+
+Beyond the core estimator, Lattice ships opt-in helpers grouped by the question
+they answer. Every module stays importable from its package, and none of them
+changes the core prediction path.
+
+| Area | What you can do |
+| --- | --- |
+| Prediction and uncertainty | Conformal intervals, prediction sets, predictive distributions, ordinal / multilabel / multi-target / survival / count models |
+| Decisions | Probability calibration, abstention, decision thresholds, cost-sensitive labels |
+| Explain | Permutation Shapley, partial dependence, ALE, interactions, counterfactuals, context influence |
+| Context | Fixed-size selection, nearest-neighbor retrieval, coresets, weighted context, rolling updates, imputation |
+| Data | Schema validation, streamed CSV/Parquet prediction, text and datetime encoders, drift reports |
+| Adapt | Self-training, episodic fine-tuning, distillation, label-shift correction, monotone constraints |
+| Evaluate | Quantile and interval metrics, slice reports, paired bootstrap, backtests, feature selection, ranking, optimization, active learning |
+| Ensemble | Fitted ensembles, member inspection, learned weights |
+
+The [Capabilities page](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/)
+lists every module with its entry points.
+
 ## Quick start
 
 ### Installation
