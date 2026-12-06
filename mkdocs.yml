@@ -75,6 +75,7 @@ nav:
       - Installation: getting-started/installation.md
       - Quickstart: getting-started/quickstart.md
       - Examples: examples.md
+      - Capabilities: guide/capabilities.md
       - Data and preprocessing: getting-started/data.md
       - Checkpoints: getting-started/checkpoints.md
   - User guide:
