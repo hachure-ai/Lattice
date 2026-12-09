@@ -21,6 +21,7 @@
 <p align="center">
   <a href="https://hachure-lattice.readthedocs.io/"><strong>Docs</strong></a> &nbsp;&middot;&nbsp;
   <a href="https://arxiv.org/abs/2612.02229"><strong>Paper</strong></a> &nbsp;&middot;&nbsp;
+  <a href="https://huggingface.co/spaces/hachure-ai/lattice-tabular-prediction"><strong>Live demo</strong></a> &nbsp;&middot;&nbsp;
   <a href="#quick-start">Quick start</a> &nbsp;&middot;&nbsp;
   <a href="#results">Results</a> &nbsp;&middot;&nbsp;
   <a href="#checkpoints">Checkpoints</a> &nbsp;&middot;&nbsp;
@@ -87,6 +88,9 @@ The [Capabilities page](https://hachure-lattice.readthedocs.io/en/latest/guide/c
 lists every module with its entry points.
 
 ## Quick start
+
+Try Lattice in your browser with the [Hugging Face demo](https://huggingface.co/spaces/hachure-ai/lattice-tabular-prediction).
+Upload a CSV to run classification or regression.
 
 ### Installation
 
