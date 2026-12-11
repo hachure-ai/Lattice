@@ -216,7 +216,7 @@ that control that cost.
 
 | Benchmark | Evaluation set | Lattice (~38M) | Lattice-tiny (~10M) |
 | --- | --- | ---: | ---: |
-| [TabArena](https://tabarena.ai/) | 51 datasets | 1,801 | 1,681 |
+| [TabArena](https://huggingface.co/spaces/TabArena/leaderboard?tab=tabarena) | 51 datasets | 1,801 | 1,681 |
 | [TALENT](https://github.com/LAMDA-Tabular/TALENT) | 262 datasets | 2,028.9 | 1,919.0 |
 | [TabBench-Bio](https://tabbench-bio.eu/) | 44 prediction targets | 1,231 | 1,217 |
 
