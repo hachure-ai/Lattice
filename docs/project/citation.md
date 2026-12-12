@@ -28,12 +28,12 @@ If Lattice contributes to a publication, please cite the paper.
 
 ## Recording the exact version
 
-Results depend on the checkpoint, not just on the code. When reporting numbers, include:
+After fitting a classifier named `clf`, record the package version, checkpoint path and model configuration alongside your results.
 
 ```python
-import lattice
+from importlib.metadata import version
 
-print(lattice.__version__)                 # code version
+print(version("hachure-lattice"))          # installed version
 print(clf.model_path_)                     # resolved checkpoint file
 print(clf.model_config_)                   # architecture metadata
 ```

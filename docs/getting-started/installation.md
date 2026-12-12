@@ -87,11 +87,12 @@ source while you work through these docs.
 ## Verify the install
 
 ```python
+from importlib.metadata import version
+
 import torch
-import lattice
 from lattice import LatticeClassifier, LatticeRegressor
 
-print(lattice.__version__)                       # 1.0.1
+print(version("hachure-lattice"))
 print(torch.__version__, torch.cuda.is_available())
 print(LatticeClassifier().get_params()["n_estimators"])   # 8
 ```

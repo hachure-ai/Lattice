@@ -103,13 +103,13 @@ Two hosts are configured; either can be used on its own.
 
 1. sign in to [readthedocs.org](https://readthedocs.org/) with GitHub,
 2. *Add project* → *Import a repository* → `hachure-ai/Lattice`,
-3. keep the project slug `hachure-lattice` so URLs and the badge match,
+3. keep the project slug `hachure-lattice` to preserve the published URLs,
 4. the build reads `.readthedocs.yaml`: Ubuntu 24.04, Python 3.12,
    `requirements-docs.txt`, `mkdocs.yml`,
 5. set the default branch and enable *Build pull requests* if you want previews.
 
-If the slug has to change, update three places: `site_url` in `mkdocs.yml`, the badge
-URL in `docs/index.md`, and the hosting table in `docs/project/packaging.md`.
+If the slug changes, update `site_url` in `mkdocs.yml`, the documentation links in
+`README.md`, and the hosting table in `docs/project/packaging.md`.
 
 **GitHub Pages** — one switch, then CI does the rest:
 

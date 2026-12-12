@@ -13,7 +13,7 @@ theme:
   name: material
   custom_dir: docs/overrides
   language: en
-  logo: assets/lattice-mark.svg
+  logo: lattice-lockup.svg
   favicon: assets/lattice-mark.svg
   font: false
   palette:
@@ -48,7 +48,6 @@ theme:
     - content.action.edit
     - content.tabs.link
     - content.tooltips
-    - announce.dismiss
   icon:
     repo: fontawesome/brands/github
     annotation: material/plus-circle
@@ -56,12 +55,18 @@ theme:
 extra_css:
   - stylesheets/extra.css
 
+extra_javascript:
+  - javascripts/features.js
+
 extra:
   generator: false
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/hachure-ai/Lattice
       name: Source on GitHub
+    - icon: material/play-circle-outline
+      link: https://huggingface.co/spaces/hachure-ai/lattice-tabular-prediction
+      name: Live demo
     - icon: fontawesome/solid/file-lines
       link: https://arxiv.org/abs/2612.02229
       name: Paper on arXiv
