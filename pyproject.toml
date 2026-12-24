@@ -45,6 +45,7 @@ Checkpoints = "https://huggingface.co/hachure-ai/Lattice"
 
 [project.optional-dependencies]
 impute = ["pandas"]
+smote = ["imbalanced-learn>=0.14.2,<0.15", "pandas"]
 fast = [
     "triton; sys_platform == 'linux'",
 ]
@@ -54,7 +55,7 @@ test = [
 ]
 text = ["pandas"]
 all = [
-    "hachure-lattice[test]",
+    "hachure-lattice[test,smote]",
 ]
 temporal = ["pandas>=2"]
 

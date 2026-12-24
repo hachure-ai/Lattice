@@ -62,6 +62,7 @@ Lattice estimators, and none of them changes the core prediction path.
 | Module | Entry points | What it gives you |
 | --- | --- | --- |
 | `context.context` | `select_context_indices`, `ContextBudgetClassifier`, `ContextBudgetRegressor` | Fixed-size context selection under a budget |
+| `context.balanced_context` | [`BalancedContext`](classification.md#imbalanced-classes) | Share a fixed budget across classes without repeating rows |
 | `context.quantile_context` | `select_quantile_context` | Sample regression support across target quantile bins |
 | `context.retrieval` | `LocalContextClassifier`, `LocalContextRegressor` | Nearest-neighbor context selection per query |
 | `context.coreset` | `select_representative_context`, `ContextCoreset` | Representative labeled rows from numeric embeddings |
@@ -94,6 +95,7 @@ Lattice estimators, and none of them changes the core prediction path.
 | `adapt.distillation` | `distill_classifier`, `distill_regressor`, `DistilledClassifier` | Standalone scikit-learn students trained on Lattice predictions |
 | `adapt.soft_targets` | `distill_predictions` | Train a standalone student using blended labels and cached teacher predictions |
 | `adapt.label_shift` | `LabelShiftClassifier` | New class priors from an unlabeled target sample |
+| `adapt.prior_correction` | [`PriorCorrectionClassifier`](classification.md#imbalanced-classes) | Restore training priors after balancing, with optional SMOTE |
 | `adapt.target_transform` | `TargetTransformedRegressor` | Monotone target transformations for quantiles |
 | `adapt.monotonic` | `MonotonePredictor`, `MonotoneConstraint` | Monotonic constraints on a fitted scalar predictor |
 

@@ -44,7 +44,7 @@ def fit_oof_ensemble(estimators, X, y, *, cv=5, groups=None, random_state=42) ->
     classification = all(is_classifier(m) for m in models)
     if not classification and not all(is_regressor(m) for m in models):
         raise ValueError("Use either classifiers or regressors throughout.")
-    check_rows(X, y, groups)
+    check_rows(X, y, groups, unique=True)
     check_target_overlap(X, y)
     y = label_vector(y) if classification else np.asarray(y)
     if y.ndim != 1 or not y.size:

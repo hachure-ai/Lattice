@@ -4,6 +4,13 @@ Copyright 2026 Hachure-AI
 
 Third-party notices:
 
+TabKit
+  Source: https://github.com/LAMDA-Tabular/TabKit
+  License: Apache License 2.0.
+  Balanced context selection and prior correction follow TabKit's design.
+  src/lattice/context/_smote.py adapts its fixed-budget oversampling
+  for Lattice inputs and categorical column indices.
+
 TabICLv2
   Source: https://github.com/soda-inria/tabicl
   Copyright (c) 2025, Soda team @ Inria. License: BSD 3-Clause.
@@ -12,6 +19,8 @@ TabICLv2
 TabPFN
   Source: https://github.com/PriorLabs/TabPFN
   Copyright (c) 2026 Prior Labs GmbH. License: Apache License 2.0.
+  The prior ratio in src/lattice/adapt/prior_correction.py follows
+  TabPFN's downsampling correction.
   The ECDF-rank metadata channel in src/lattice/_model/embedding.py and
   src/lattice/_model_fourier_hybrid/embedding.py follows the TabPFN v3.5
   design: per-cell midranks clamped to the train extremes, lifted to

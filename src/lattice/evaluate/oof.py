@@ -39,7 +39,10 @@ def _partition(cv, X, y, groups, classification, random_state):
     fold = np.full(len(y), -1, dtype=int)
     splits = []
     for i, pair in enumerate(cv.split(X, y, groups)):
-        train, valid = (np.array(part, copy=True) for part in pair)
+        train, valid = pair
+        if np.ma.is_masked(train) or np.ma.is_masked(valid):
+            raise ValueError("Masked fold indices are ambiguous.")
+        train, valid = np.array(train, copy=True), np.array(valid, copy=True)
         for rows in (train, valid):
             if (rows.ndim != 1 or rows.dtype.kind not in "iu" or not rows.size
                     or rows.min() < 0 or rows.max() >= len(y) or len(np.unique(rows)) != len(rows)):
@@ -65,7 +68,7 @@ def oof_predict(estimator, X, y, *, cv=5, groups=None, random_state=42, refit=Fa
     Use a separate test set to evaluate anything fitted on these predictions.
     Missing training classes get zero probability in that fold.
     """
-    check_rows(X, y, groups)
+    check_rows(X, y, groups, unique=True)
     check_target_overlap(X, y)
     classification = is_classifier(estimator)
     y = label_vector(y) if classification else np.asarray(y)

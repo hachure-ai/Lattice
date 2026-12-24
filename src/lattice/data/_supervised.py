@@ -4,12 +4,14 @@ import numpy as np
 from sklearn.utils.validation import check_consistent_length
 
 
-def check_rows(*arrays):
+def check_rows(*arrays, unique=False):
     """Check lengths and positional alignment of all indexed inputs."""
     check_consistent_length(*arrays)
     indices = [v.index for v in arrays if hasattr(getattr(v, "index", None), "equals")]
     if any(not index.equals(indices[0]) for index in indices):
         raise ValueError("Input indices must match in order.")
+    if unique and len(indices) > 1 and not indices[0].is_unique:
+        raise ValueError("Use unique row indices for paired inputs.")
 
 
 def _buffers(table):

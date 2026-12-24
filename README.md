@@ -151,9 +151,9 @@ lists the optional modules and their entry points.
 | [Prediction and uncertainty](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#prediction-and-uncertainty) | Conformal intervals, prediction sets, predictive distributions, ordinal / multilabel / multi-target / survival / count models |
 | [Decisions](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#decisions) | Probability calibration, abstention, decision thresholds, cost-sensitive labels |
 | [Explain](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#explain) | Permutation Shapley, partial dependence, ALE, interactions, counterfactuals, context influence |
-| [Context](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#context) | Fixed-size selection, nearest-neighbor retrieval, coresets, weighted context, rolling updates, imputation |
+| [Context](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#context) | Fixed-size and class-balanced selection, nearest-neighbor retrieval, coresets, weighted context, rolling updates, imputation |
 | [Data](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#data) | Schema validation, streamed CSV/Parquet prediction, text and datetime encoders, drift reports |
-| [Adapt](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#adapt) | Self-training, episodic fine-tuning, distillation, label-shift correction, monotone constraints |
+| [Adapt](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#adapt) | Self-training, episodic fine-tuning, distillation, [sampling prior correction](docs/guide/classification.md#imbalanced-classes), label-shift correction, monotone constraints |
 | [Evaluate](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#evaluate) | Quantile and interval metrics, slice reports, paired bootstrap, backtests, feature selection, ranking, optimization, active learning |
 | [Ensemble](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#ensemble) | Fitted ensembles, member inspection, learned weights |
 

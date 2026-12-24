@@ -116,3 +116,22 @@ def test_mixed_frame_cannot_hide_a_shared_numeric_column():
         oof_predict(DummyRegressor(), table, table.x.to_numpy(copy=False), cv=2)
     safe = oof_predict(DummyRegressor(), table[["name"]], table.x, cv=2)
     assert len(safe.predictions) == 6
+
+
+@pytest.mark.parametrize("side", [0, 1])
+def test_reject_masked_fold_positions(side):
+    class Partition:
+        def split(self, X, y, groups):
+            for train, valid in KFold(2).split(X):
+                pair = [np.ma.array(train, mask=False), np.ma.array(valid, mask=False)]
+                pair[side].mask[0] = True
+                yield pair
+
+    with pytest.raises(ValueError, match="Masked fold"):
+        oof_predict(DummyClassifier(), X, y % 2, cv=Partition())
+
+
+def test_duplicate_row_ids_cannot_hide_a_reversal():
+    frame = pd.DataFrame(X, index=[0] * len(y))
+    with pytest.raises(ValueError, match="unique"):
+        oof_predict(DummyClassifier(), frame, pd.Series(y % 2, index=frame.index)[::-1], cv=2)

@@ -102,6 +102,82 @@ classification, which is required once the number of classes exceeds the model's
 `max_classes`. With the flag disabled, an overly wide label space raises a
 `ValueError` during `fit` instead of silently degrading.
 
+## Imbalanced classes
+
+When only a small context fits in memory, proportional sampling can leave
+very few examples of a rare class. `BalancedContext` shares the budget
+across classes without replacement. For class counts of 4, 30 and 100,
+a budget of 24 selects 4, 10 and 10 rows. Each class needs a slot. Ties
+for extra slots follow sorted class order. A budget covering the entire
+table keeps every real row.
+
+```python
+from lattice import LatticeClassifier
+from lattice.adapt.prior_correction import PriorCorrectionClassifier
+from lattice.context.balanced_context import BalancedContext
+
+policy = BalancedContext(max_rows=512, random_state=42)
+rows = policy.fit(X_train, y_train).select()
+model = PriorCorrectionClassifier(LatticeClassifier(), context_selector=policy)
+model.fit(X_train, y_train)
+print(model.classes_, model.class_prior_, model.context_prior_)
+proba = model.predict_proba(X_test)
+```
+
+`rows` contains sorted positions in the training table. The wrapper makes
+a fresh selection on each fit and clones the classifier. To sample without
+correcting probabilities, use `ContextBudgetClassifier` from
+`lattice.context.context` with `sampling="balanced"`. Its default remains
+`sampling="stratified"`.
+
+Use unique row IDs in matching order when pairing indexed features,
+labels and group identifiers. Use a separate group vector for repeated
+observations of the same entity. Keep named feature columns in training
+order at prediction time. Arrays are positional.
+
+For each class the wrapper multiplies its predicted probability by
+`class_prior_ / context_prior_` and normalizes each row. Both proportions
+come from the training fold in fitted class order. The correction assumes
+the feature distribution within each class stays the same and the training
+proportions represent deployment. Check log loss on independent rows.
+For binary classification the adjustment preserves score order but can
+change decisions at a fixed threshold.
+
+### Optional oversampling
+
+Install `pip install 'hachure-lattice[smote]'` and pass
+`oversampling="smote"` to `PriorCorrectionClassifier` to fill scarce
+classes within the same budget. Synthetic rows replace surplus majority
+rows, even when the budget covers the original table. `context_indices_`
+lists retained real rows and `n_synthetic_` counts appended rows. Each
+class that needs synthetic rows requires at least two real examples in
+the current training fold. The neighbor count is capped at the smallest
+such class size minus one. If a group split leaves a singleton, use real
+rows only or choose a group-preserving split with enough training examples.
+
+The sampler uses SMOTE for numeric tables, SMOTENC for mixed features and
+SMOTEN for categorical tables. With native Lattice preprocessing, the
+wrapper infers category positions from the retained real rows before
+synthesis. Declare integer-coded categories with `categorical_indices`
+(zero-based positions), especially with other estimators. Numeric columns
+are scaled on the retained rows for neighbor search. Interpolation can produce
+fractional values and change within-class distributions, which prior
+correction cannot undo.
+
+Split first, keeping related entities together and respecting time order.
+Fit imputation inside each training fold before synthesis. Pass the whole
+wrapper to `oof_predict` or an outer validation loop. Never resample before
+splitting or use an internal validation split after synthesis. Avoid
+additional samplers, class weighting and repeated prior correction.
+The wrapper checks common validation and out-of-bag settings. Check any
+custom estimator for hidden splits or sampling. For calibration, wrap
+the entire classifier so that each calibration fold gets its own context.
+
+The design follows [TabKit's imbalanced classification tools](https://github.com/LAMDA-Tabular/TabKit/blob/728c8180d57bb0fc22886045f31a03d593eb3739/docs/extensions/imbalanced-classification.md)
+and [TabPFN's prior adjustment](https://github.com/PriorLabs/TabPFN/blob/711dba400013ee4e4a8f5e850c4399f7191882e8/src/tabpfn/downsample_correction.py).
+See [imbalanced-learn's oversampling guide](https://imbalanced-learn.org/stable/over_sampling.html)
+and [leakage examples](https://imbalanced-learn.org/stable/common_pitfalls.html#data-leakage).
+
 ## Reproducibility
 
 The ensemble generator is seeded with `random_state`. The estimator advertises

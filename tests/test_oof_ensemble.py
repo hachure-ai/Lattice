@@ -79,3 +79,17 @@ def test_reject_target_view_but_allow_disjoint_columns():
 def test_reject_ambiguous_class_labels():
     with pytest.raises(ValueError, match="types"):
         fit_oof_ensemble([DummyClassifier()], np.eye(8), [1, "1", 2, "2"] * 2, cv=2)
+
+
+def test_ensemble_cannot_strip_masks_or_ambiguous_row_indices():
+    from lattice.adapt.prior_correction import PriorCorrectionClassifier
+
+    members = [PriorCorrectionClassifier(DummyClassifier()), DummyClassifier()]
+    labels = np.arange(len(X)) % 2
+    with pytest.raises(ValueError, match="Masked"):
+        fit_oof_ensemble(members, X, np.ma.array(labels, mask=labels == 1), cv=2)
+    with pytest.raises(ValueError, match="Masked"):
+        fit_oof_ensemble(members, X, labels, cv=2, groups=np.ma.masked_all(len(X)))
+    frame = pd.DataFrame(X, index=[0] * len(y))
+    with pytest.raises(ValueError, match="unique"):
+        fit_oof_ensemble(members, frame, pd.Series(labels, index=frame.index), cv=2)
