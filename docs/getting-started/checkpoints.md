@@ -1,12 +1,13 @@
 # Checkpoints
 
-Two checkpoints are published, each with a separate file for classification and
-regression. The estimators default to the tagged revision `v1.0.1`.
+Both sizes use `cls.ckpt` for classification and `reg.ckpt` for regression.
+The estimators download revision `v1.0.1` from Hugging Face by default.
+ModelScope hosts the same weights in one repository.
 
-| Model | Parameters | `model_size` | Hub repository | Classification | Regression |
-| --- | ---: | --- | --- | --- | --- |
-| Lattice | ~38M | `"default"` | [hachure-ai/Lattice](https://huggingface.co/hachure-ai/Lattice) | `cls.ckpt` | `reg.ckpt` |
-| Lattice-tiny | ~10M | `"tiny"` | [hachure-ai/Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | `cls.ckpt` | `reg.ckpt` |
+| Model | Parameters | `model_size` | Hugging Face | ModelScope |
+| --- | ---: | --- | --- | --- |
+| Lattice | ~38M | `"default"` | [hachure-ai/Lattice](https://huggingface.co/hachure-ai/Lattice) | [v1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-small) |
+| Lattice-tiny | ~10M | `"tiny"` | [hachure-ai/Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | [v1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-tiny) |
 
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
@@ -42,6 +43,23 @@ print(clf.model_path_)        # resolved path of the file that was loaded
 
 This is why `model_path` works without any additional metadata file: the checkpoint
 is self-describing.
+
+## Downloading from ModelScope
+
+Choose the folder above and download the file for your task, or install
+`modelscope` with `python -m pip install modelscope` and use its Python client.
+This example downloads only the smaller classification checkpoint.
+
+```python
+from modelscope.hub.file_download import model_file_download
+from lattice import LatticeClassifier
+
+path = model_file_download(model_id="hachure-ai/Lattice", file_path="v1-tiny/cls.ckpt")
+clf = LatticeClassifier(model_path=path)
+```
+
+For joint prediction, use [Lattice-MT](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-mt)
+with `LatticeMT`. See the [ModelScope model card](https://modelscope.cn/models/hachure-ai/Lattice) for an example.
 
 ## Loading a local checkpoint
 

@@ -34,7 +34,9 @@ way. The full analysis is in [Packaging and PyPI](packaging.md).
 
 ## How do I run completely offline?
 
-Download a checkpoint once, then pass a local path:
+Download a [checkpoint](../getting-started/checkpoints.md) from Hugging Face or
+[ModelScope](../getting-started/checkpoints.md#downloading-from-modelscope) on a
+connected machine. Copy the file to the offline machine and pass its path.
 
 ```python
 clf = LatticeClassifier(model_path="/models/lattice/cls.ckpt")

@@ -128,7 +128,7 @@ export HF_HUB_OFFLINE=1             # fail fast instead of downloading
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | `ModuleNotFoundError: No module named 'lattice'` | installed in a different interpreter | check `python -c "import sys; print(sys.executable)"` and reinstall with that interpreter |
-| Download stalls on first `fit` | no access to the Hugging Face Hub | use `model_path=` with a local checkpoint |
+| Download stalls on first `fit` | no access to the Hugging Face Hub | [Download from ModelScope](checkpoints.md#downloading-from-modelscope) and pass the file via `model_path` |
 | `torch.OutOfMemoryError` during `predict` | too many rows, members or quantiles in flight | lower `batch_size`, set `offload_mode="cpu"`, or cap `LATTICE_TEST_CHUNK_CELLS` |
 | `ValueError: The provided input X is one-dimensional` | a single feature passed as `(n,)` | reshape to `(n, 1)` |
 | Very slow CPU prediction | the default ensemble is sized for GPUs | reduce `n_estimators`, or use `model_size="tiny"` |
