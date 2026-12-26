@@ -73,6 +73,9 @@ extra:
     - icon: fontawesome/solid/cube
       link: https://huggingface.co/hachure-ai/Lattice
       name: Checkpoints on Hugging Face
+    - icon: material/cloud-download-outline
+      link: https://modelscope.cn/models/hachure-ai/Lattice
+      name: Checkpoints on ModelScope
 
 nav:
   - Home: index.md

@@ -42,6 +42,7 @@ Repository = "https://github.com/hachure-ai/Lattice"
 Documentation = "https://hachure-lattice.readthedocs.io/"
 Changelog = "https://github.com/hachure-ai/Lattice/releases"
 Checkpoints = "https://huggingface.co/hachure-ai/Lattice"
+ModelScope = "https://modelscope.cn/models/hachure-ai/Lattice"
 
 [project.optional-dependencies]
 impute = ["pandas"]

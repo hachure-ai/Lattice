@@ -99,8 +99,9 @@ print(reg.predict(X_test[:3], output_type="quantiles", alphas=[0.1, 0.9]))
 </details>
 
 The first `fit` downloads a [checkpoint](#checkpoints) from Hugging Face and caches it locally.
-Pass `model_size="tiny"` for the smaller model or `model_path=".../cls.ckpt"` to use a local
-classifier checkpoint. For NumPy input, set `clf.categorical_indices` to the zero-based positions
+Pass `model_size="tiny"` for the smaller model. For weights downloaded from
+[ModelScope](https://modelscope.cn/models/hachure-ai/Lattice), pass the local file via `model_path`.
+For NumPy input, set `clf.categorical_indices` to the zero-based positions
 of categorical columns before calling `fit`.
 
 [More examples](https://hachure-lattice.readthedocs.io/en/latest/examples/) ·
@@ -132,14 +133,16 @@ labeled context rows and query rows for the model to predict.
 
 ## Checkpoints
 
-The links below point to the `v1.0.1` revision used by the estimators.
+The ModelScope folders contain the same files as revision `v1.0.1` on Hugging Face.
 
-| Model | Parameters | `model_size` | Classification | Regression |
-| --- | ---: | --- | --- | --- |
-| [Lattice](https://huggingface.co/hachure-ai/Lattice) | ~38M | `"default"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/reg.ckpt) |
-| [Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | ~10M | `"tiny"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/reg.ckpt) |
+| Model | Parameters | `model_size` | Classification | Regression | ModelScope |
+| --- | ---: | --- | --- | --- | --- |
+| [Lattice](https://huggingface.co/hachure-ai/Lattice) | ~38M | `"default"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/reg.ckpt) | [v1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-small) |
+| [Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | ~10M | `"tiny"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/reg.ckpt) | [v1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-tiny) |
 
-Architecture details are stored in each checkpoint.
+Download `cls.ckpt` for classification or `reg.ckpt` for regression. For example, if you saved
+the default classifier in `v1-small/`, use `LatticeClassifier(model_path="v1-small/cls.ckpt")`.
+Each checkpoint includes its architecture details.
 
 ## Capabilities
 

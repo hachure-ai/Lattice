@@ -113,6 +113,7 @@ distribution name cannot drift apart.
     Repository = "https://github.com/hachure-ai/Lattice"
     Documentation = "https://hachure-lattice.readthedocs.io/"
     Checkpoints = "https://huggingface.co/hachure-ai/Lattice"
+    ModelScope = "https://modelscope.cn/models/hachure-ai/Lattice"
     Changelog = "https://github.com/hachure-ai/Lattice/releases"
     ```
 
