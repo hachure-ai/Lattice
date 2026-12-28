@@ -58,6 +58,8 @@ def sdpa_with_flattened_batch(
     dropout_p: float = 0.0,
     ssmax_layer: Optional[nn.Module] = None,
     need_weights: bool = False,
+    *,
+    allow_flash_attn3: bool = True,
 ) -> Union[Tensor, Tuple[Tensor, Tensor]]:
     """Applies scaled dot-product attention with flattened batch dimensions.
 
@@ -99,6 +101,9 @@ def sdpa_with_flattened_batch(
         scores match the internally-used attention. Flash Attention and
         dropout are disabled in this mode.
 
+    allow_flash_attn3 : bool, default=True
+        Set to False for checkpoints calibrated with PyTorch SDPA only.
+
     Returns
     -------
     Union[Tensor, Tuple[Tensor, Tensor]]
@@ -134,7 +139,7 @@ def sdpa_with_flattened_batch(
         return out.view(q_shape), scores
 
     # FlashAttn3 doesn't support dropout and custom attention mask
-    if HAS_FLASH_ATTN3 and _use_flash_attn3 and q.is_cuda and attn_mask is None and dropout_p == 0.0:
+    if allow_flash_attn3 and HAS_FLASH_ATTN3 and _use_flash_attn3 and q.is_cuda and attn_mask is None and dropout_p == 0.0:
         # FlashAttention only supports fp16, bf16, and fp8_e4m3
         # Convert to bf16 if needed, then convert back to original dtype
         orig_dtype = q.dtype

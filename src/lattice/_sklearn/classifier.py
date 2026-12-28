@@ -9,7 +9,7 @@ import warnings
 from pathlib import Path
 import multiprocessing as mp
 from collections import OrderedDict
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Literal
 
 import numpy as np
 import torch
@@ -20,7 +20,7 @@ from sklearn.utils.multiclass import check_classification_targets
 from sklearn.preprocessing import LabelEncoder
 
 from .base import LatticeBaseEstimator
-from .sklearn_utils import validate_data, _num_samples
+from .sklearn_utils import validate_data
 
 from lattice import InferenceConfig
 from lattice._model.kv_cache import LatticeCache
@@ -136,7 +136,8 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
     model_path : str | Path, optional
         Path to a local checkpoint file. If omitted, ``cls.ckpt`` is downloaded
         from the Hugging Face Hub (``hachure-ai/Lattice``) on first use and
-        cached locally. Pass a local path for offline use.
+        cached locally. Local checkpoints select Lattice 1.0 or 1.1 at fit time.
+        Lattice 1.1 uses a fixed eight-member recipe and automatic batching.
 
     model_size : {"default", "tiny"}, default="default"
         Released checkpoint repository to download when ``model_path`` is None.
@@ -194,9 +195,9 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         It only affects column-wise embedding (COL_CONFIG). For finer-grained control
         over all components, use ``inference_config``.
 
-    random_state : int or None, default=42
-        Random seed for reproducibility of ensemble generation, affecting feature
-        shuffling and other randomized operations.
+    random_state : int, None or "auto", default="auto"
+        "auto" preserves the checkpoint family's seed (42 for 1.0, 0 for 1.1).
+        An integer overrides it. None is supported only by Lattice 1.0.
 
     n_jobs : int or None, default=None
         Number of threads to use for PyTorch in case the model is run on CPU.
@@ -296,6 +297,7 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
     """
 
     _default_checkpoint_file = "cls.ckpt"
+    _classification = True
 
     def __init__(
         self,
@@ -316,7 +318,7 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         use_fa3: bool | str = "auto",
         offload_mode: str | bool = "auto",
         disk_offload_dir: Optional[str] = None,
-        random_state: int | None = 42,
+        random_state: int | None | Literal["auto"] = "auto",
         n_jobs: Optional[int] = None,
         verbose: bool = False,
         inference_config: Optional[InferenceConfig | Dict] = None,
@@ -394,17 +396,8 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         X, y = validate_data(self, X, y, dtype=None, skip_check_array=True)
         check_classification_targets(y)
 
-        # Device setup
-        self._resolve_device()
-
-        # Inference configuration
-        self.n_samples_in_ = _num_samples(X)
-        self._build_inference_config()
-
-        # Load the pre-trained LatticeModel model
-        self._load_model()
-        self.model_.to(self.device_)
-        self._maybe_install_fastpath(self.n_samples_in_)
+        if self._prepare_fit(X, y):
+            return self
 
         # Encode class labels
         self.y_encoder_ = LabelEncoder()
@@ -685,6 +678,10 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
             Class probabilities, or decision scores when ``return_logits`` is set.
         """
         check_is_fitted(self)
+        if self._v11 is not None:
+            if mask_nan_features:
+                raise ValueError("Lattice 1.1 does not support mask_nan_features.")
+            return self._v11._predict(X, return_logits=return_logits)
         self._move_cache_to_device(for_inference=True)
         if isinstance(X, np.ndarray) and len(X.shape) == 1:
             # Reject 1D arrays to maintain sklearn compatibility
@@ -902,7 +899,7 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         proba = self.predict_proba(X, mask_nan_features=mask_nan_features)
         y = np.argmax(proba, axis=1)
 
-        return self.y_encoder_.inverse_transform(y)
+        return self.classes_[y] if self._v11 is not None else self.y_encoder_.inverse_transform(y)
 
     def __sklearn_tags__(self):
         tags = super().__sklearn_tags__()

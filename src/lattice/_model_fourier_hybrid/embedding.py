@@ -9,6 +9,33 @@ from torch import Tensor, nn
 import torch.nn.functional as F
 
 
+def typed_frequencies(mask, numerical, categorical):
+    """Select one frequency bank per slot, with no expansion along the row axis."""
+    return torch.where(mask.bool().unsqueeze(-1), categorical, numerical)
+
+
+def fourier_features(src, frequencies, *, out=None):
+    """Lift scalar cells or ranks into sine and cosine channels.
+
+    The packed projection supplies a column-major destination. Writing both
+    halves directly avoids allocating two more full-size feature tensors.
+    """
+    if out is None or torch.is_grad_enabled():
+        angles = src.float().unsqueeze(-1) * frequencies.float()
+        src_dtype = src.dtype if out is None else out.dtype
+        features = torch.cat((angles.sin(), angles.cos()), dim=-1).to(src_dtype)
+        if out is None:
+            return features
+        return out.copy_(features)
+    angles = torch.empty_like(out[..., :frequencies.size(-1)], dtype=torch.float32,
+                              memory_format=torch.contiguous_format)
+    torch.mul(src.unsqueeze(-1), frequencies, out=angles)
+    sine, cosine = out.chunk(2, dim=-1)
+    torch.sin(angles, out=sine)
+    torch.cos(angles, out=cosine)
+    return out
+
+
 class HybridFourierFeatureEmbedding(nn.Module):
     """Embed grouped values with the legacy hybrid or typed-sum Fourier path.
 
@@ -122,8 +149,7 @@ class HybridFourierFeatureEmbedding(nn.Module):
 
     @staticmethod
     def _fourier_features(src: Tensor, frequencies: Tensor) -> Tensor:
-        angles = src.float().unsqueeze(-1) * frequencies.float()
-        return torch.cat((angles.sin(), angles.cos()), dim=-1).to(dtype=src.dtype)
+        return fourier_features(src, frequencies)
 
     def _numerical_features(
         self, src: Tensor, frequencies: Tensor | None = None
@@ -142,8 +168,7 @@ class HybridFourierFeatureEmbedding(nn.Module):
 
     def _ecdf_fourier_features(self, ranks: Tensor) -> Tensor:
         """Lift per-cell ECDF ranks in [0, 1] to (..., in_features, 2K) sin/cos."""
-        phases = ranks.float().unsqueeze(-1) * self.ecdf_frequencies.float()
-        return torch.cat((phases.sin(), phases.cos()), dim=-1).to(dtype=ranks.dtype)
+        return fourier_features(ranks, self.ecdf_frequencies)
 
     def forward(
         self, src: Tensor, cat_mask: Tensor | None = None, ecdf_rank: Tensor | None = None
@@ -169,7 +194,7 @@ class HybridFourierFeatureEmbedding(nn.Module):
                 selected_out = self.numerical_projection(self._numerical_features(src))
             else:
                 mask = cat_mask.bool().unsqueeze(-1)
-                frequencies = torch.where(mask, self.categorical_frequencies, self.frequencies)
+                frequencies = typed_frequencies(cat_mask, self.frequencies, self.categorical_frequencies)
                 features = self._numerical_features(src, frequencies)
                 selected_out = torch.where(
                     mask, self.categorical_projection(features), self.numerical_projection(features)

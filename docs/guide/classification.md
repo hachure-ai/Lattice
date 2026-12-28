@@ -15,6 +15,12 @@ the in-context forward pass at prediction time.
 
 ## Constructor reference
 
+The table describes the default Lattice 1.0 weights. To use a local 1.1 file,
+pass `model_path="default/cls.ckpt"` or `model_path="tiny/cls.ckpt"`.
+The classifier detects the size from the weights and uses eight members with
+automatic batching on CPU or CUDA. For more than ten classes, keep `kv_cache=False`.
+After fitting, inspect `model_version_` and `random_state_` for the resolved values.
+
 | Parameter | Default | What it does |
 | --- | --- | --- |
 | `n_estimators` | `8` | number of ensemble members |
@@ -38,7 +44,7 @@ the in-context forward pass at prediction time.
 | `use_fa3` | `"auto"` | Flash Attention 3 on/off, or size-based heuristic |
 | `offload_mode` | `"auto"` | where column embeddings live: `"auto"`, `"gpu"`, `"cpu"`, `"disk"` |
 | `disk_offload_dir` | `None` | directory for memory-mapped offloading |
-| `random_state` | `42` | seed for view generation |
+| `random_state` | `"auto"` | 42 for 1.0 and 0 for 1.1, or pass an explicit integer |
 | `n_jobs` | `None` | PyTorch CPU threads |
 | `verbose` | `False` | print inference details |
 | `inference_config` | `None` | fine-grained per-stage configuration |

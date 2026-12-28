@@ -307,6 +307,12 @@ class MultiheadAttention(nn.MultiheadAttention):
         )
 
 
+def swiglu(x: Tensor, gate: nn.Module, up: nn.Module, down: nn.Module, dropout=None) -> Tensor:
+    """Use the checkpoint's own projections without renaming its parameters."""
+    hidden = F.silu(gate(x)) * up(x)
+    return down(hidden if dropout is None else dropout(hidden))
+
+
 class SwiGLU(nn.Module):
     """SwiGLU feedforward block: ``W_down(SiLU(W_gate x) * W_up x)``.
 
@@ -323,7 +329,7 @@ class SwiGLU(nn.Module):
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, x: Tensor) -> Tensor:
-        return self.w_down(self.dropout(F.silu(self.w_gate(x)) * self.w_up(x)))
+        return swiglu(x, self.w_gate, self.w_up, self.w_down, self.dropout)
 
 
 class MultiheadAttentionBlock(nn.TransformerEncoderLayer):

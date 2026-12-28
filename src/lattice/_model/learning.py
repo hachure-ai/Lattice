@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from typing import Optional, Sequence, Union
 from collections import OrderedDict
-import math
 import torch
 from torch import nn, Tensor
 
+from .class_partition import group_bounds
 from .layers import ClassNode, OneHotAndLinear
 from .encoders import Encoder
 from .kv_cache import KVCache
@@ -162,23 +162,11 @@ class ICLearning(nn.Module):
         - The child node receiving 11 classes will be further divided into 2 groups: [6, 5].
         """
 
-        if num_classes <= self.max_classes:
-            return torch.zeros(num_classes, dtype=torch.int), 1
-
-        num_groups = min(math.ceil(num_classes / self.max_classes), self.max_classes)
+        bounds = group_bounds(num_classes, self.max_classes)
         group_assignments = torch.zeros(num_classes, dtype=torch.int)
-        current_pos = 0
-
-        remaining_classes = num_classes
-        remaining_groups = num_groups
-        for i in range(num_groups):
-            group_size = math.ceil(remaining_classes / remaining_groups)
-            group_assignments[current_pos : current_pos + group_size] = i
-            current_pos += group_size
-            remaining_classes -= group_size
-            remaining_groups -= 1
-
-        return group_assignments, num_groups
+        for i, (lo, hi) in enumerate(zip(bounds, bounds[1:])):
+            group_assignments[lo:hi] = i
+        return group_assignments, len(bounds) - 1
 
     def _fit_node(self, node: ClassNode, R: Tensor, y: Tensor, current_depth: int):
         """Recursively build a node in the hierarchical classification tree.

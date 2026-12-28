@@ -7,12 +7,12 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Union, Literal
 from collections import OrderedDict
 from functools import lru_cache
-import math
 
 import torch
 from torch import nn, Tensor
 import torch.nn.functional as F
 
+from .class_partition import mixed_radix_bases, mixed_radix_digit
 from .layers import SkippableLinear, OneHotAndLinear
 from .encoders import SetTransformer
 from .kv_cache import KVCache
@@ -21,13 +21,38 @@ from .inference_config import MgrConfig, InferenceConfig
 
 
 @lru_cache(maxsize=32)
-def _group_columns(width, size, device, stream_id):
+def _group_columns(width, size, device, stream_id, offset=0):
     # Same circular order as the original stack, shared by values, ranks and masks.
     # Build an ordinary index tensor so a subsequent grad-enabled call can reuse it.
     with torch.inference_mode(False):
         columns = torch.arange(width, dtype=torch.long, device=device)
-        offsets = columns.new_tensor([2**i for i in range(size)])
+        offsets = columns.new_tensor([2**i + offset for i in range(size)])
         return ((columns[:, None] + offsets) % width).flatten()
+
+
+def circular_groups(x, size, *, offset=0):
+    """Column indices shared by the values, ranks, type mask and missing mask."""
+    stream = torch.cuda.current_stream(x.device).cuda_stream if x.is_cuda else None
+    return _group_columns(x.size(-1), size, x.device, stream, offset)
+
+
+def sorted_columns(support):
+    """Per-column training references, in contiguous column-major order."""
+    return support.transpose(-2, -1).contiguous().sort(dim=-1).values
+
+
+def column_midranks(reference, values, counts=None):
+    """Midranks in sorted columns, with optional per-table support sizes."""
+    def position(right):
+        index = torch.searchsorted(reference, values, right=right)
+        return index.to(values.dtype) if counts is None else index.minimum(counts)
+
+    total = position(False) + position(True)
+    if counts is None:
+        # Preserve the legacy scalar division and input precision.
+        return 0.5 * total / reference.size(-1)
+    # A padded table can have fewer real rows than reference.size(-1).
+    return torch.where(counts > 0, total * 0.5 / counts.clamp_min(1), 0.5)
 
 
 class ColEmbedding(nn.Module):
@@ -255,8 +280,7 @@ class ColEmbedding(nn.Module):
 
         if mode == "same":
             # Group through circular permutation
-            stream_id = torch.cuda.current_stream(X.device).cuda_stream if X.is_cuda else None
-            indices = _group_columns(H, size, X.device, stream_id)
+            indices = circular_groups(X, size)
             X = X.index_select(-1, indices).reshape(B, T, H, size)
         else:
             # Group through padding and reshaping
@@ -275,7 +299,7 @@ class ColEmbedding(nn.Module):
         an arbitrary number of query cells against the same distribution.
         """
         n = X_support.shape[1]
-        sorted_train = X_support.transpose(1, 2).contiguous().sort(dim=-1).values  # (B, H, n)
+        sorted_train = sorted_columns(X_support)  # (B, H, n)
         mid_lo = (
             0.5
             * torch.searchsorted(sorted_train, sorted_train[:, :, :1].contiguous(), right=True).to(X_support.dtype)
@@ -294,11 +318,8 @@ class ColEmbedding(nn.Module):
     def _ecdf_apply(self, X: Tensor, stats: Dict[str, Tensor]) -> Tensor:
         """Per-cell midrank of ``X`` against precomputed support statistics."""
         sorted_train = stats["sorted"]
-        n = sorted_train.shape[-1]
-        values = X.transpose(1, 2).contiguous()  # (B, H, T), reused for both searches
-        below = torch.searchsorted(sorted_train, values, right=False).to(X.dtype)
-        at_most = torch.searchsorted(sorted_train, values, right=True).to(X.dtype)
-        ranks = 0.5 * (below + at_most) / n
+        values = X.transpose(1, 2).contiguous()
+        ranks = column_midranks(sorted_train, values)
         return ranks.clamp(stats["mid_lo"], stats["mid_hi"]).transpose(1, 2)  # (B, T, H)
 
     def _ecdf_ranks(self, X: Tensor, train_size: int) -> Tensor:
@@ -391,24 +412,7 @@ class ColEmbedding(nn.Module):
         List[int]
             List of bases :math:`[k_0, \\ldots, k_{D-1}]`, all <= max_classes, product >= num_classes.
         """
-        if num_classes <= self.max_classes:
-            return [num_classes]
-
-        D = math.ceil(math.log(num_classes) / math.log(self.max_classes))
-        k = math.ceil(num_classes ** (1.0 / D))
-        k = min(k, self.max_classes)
-
-        # If product is insufficient, increment bases one by one
-        bases = [k] * D
-        product = k**D
-        idx = 0
-        while product < num_classes and idx < D:
-            if bases[idx] < self.max_classes:
-                product = product // bases[idx] * (bases[idx] + 1)
-                bases[idx] += 1
-            idx += 1
-
-        return bases
+        return mixed_radix_bases(num_classes, self.max_classes)
 
     def _extract_mixed_radix_digit(self, y: Tensor, digit_idx: int, bases: List[int]) -> Tensor:
         """Extract a specific digit from the mixed-radix representation of labels.
@@ -438,12 +442,7 @@ class ColEmbedding(nn.Module):
         Tensor
             Digit values in [0, bases[digit_idx]-1], same shape as y.
         """
-        # Compute divisor: product of all bases after this digit
-        divisor = 1
-        for i in range(digit_idx + 1, len(bases)):
-            divisor *= bases[i]
-
-        return (y.long() // divisor) % bases[digit_idx]
+        return mixed_radix_digit(y, digit_idx, bases)
 
     def _compute_embeddings(
         self,

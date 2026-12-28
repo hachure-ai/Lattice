@@ -24,6 +24,8 @@ def _network(estimator):
     working.set_params(kv_cache=False)
     working._resolve_device()
     working._load_model()
+    if working.model_version_ == "1.1":
+        raise NotImplementedError("TabEBM requires a Lattice 1.0 checkpoint.")
     network = working.model_
     if network.max_classes < 2:
         raise ValueError("A classification checkpoint is required.")
