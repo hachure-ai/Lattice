@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 import copy
@@ -35,9 +36,13 @@ CHECKPOINT_REPOS = {
 }
 #: Released weights revision, pinned for reproducible downloads.
 CHECKPOINT_REVISION = "v1.0.1"
+V11_REVISIONS = {
+    "default": "c5e091638476696c72d1939ba1a9bf0663482a09",
+    "tiny": "8ca5713576284cfe6676cb3d5d2ea21845dff19e",
+}
 
 
-def _download_checkpoint(filename: str, model_size: str = "default") -> Path:
+def _download_checkpoint(filename: str, model_size: str = "default", model_version: str = "1.0") -> Path:
     """Fetch a released checkpoint from the Hugging Face Hub (locally cached)."""
     try:
         repo_id = CHECKPOINT_REPOS[model_size]
@@ -52,6 +57,17 @@ def _download_checkpoint(filename: str, model_size: str = "default") -> Path:
             "model_path is required when huggingface_hub is not installed. "
             "Install it with `pip install huggingface_hub`, or pass model_path."
         ) from exc
+    if model_version == "1.1":
+        revision = V11_REVISIONS[model_size]
+        index = hf_hub_download(repo_id=repo_id, filename="config.json", revision=revision)
+        task = {"cls.ckpt": "classification", "reg.ckpt": "regression"}[filename]
+        manifest = json.loads(Path(index).read_text(encoding="utf-8"))
+        path = manifest.get("versions", {}).get("1.1", {}).get(task)
+        if not isinstance(path, str) or Path(path).parent != Path("v1.1") or not path.endswith(".ckpt"):
+            raise ValueError(f"Expected a Lattice 1.1 {task} checkpoint in config.json")
+        return Path(hf_hub_download(repo_id=repo_id, filename=path, revision=revision))
+    if model_version != "1.0":
+        raise ValueError(f"Unknown model_version={model_version!r}.")
     # The Hub counts requests for config.json. This metadata is optional and
     # must not prevent loading a cached checkpoint when the Hub is unavailable.
     try:
@@ -200,6 +216,7 @@ class LatticeBaseEstimator(BaseEstimator):
     #: Fitted support caches belong to the estimator, not the shared network.
     supports_external_kv_cache = True
     _v11 = None
+    model_version = "auto"  # Pickles saved before version selection.
 
     #: Cell budget (``rows x features``) for one cached test forward pass.
     #: Only used on the KV-cache prediction path, where query rows are
@@ -232,8 +249,13 @@ class LatticeBaseEstimator(BaseEstimator):
         ValueError
             If the file is missing or the checkpoint layout is unsupported.
         """
+        if self.model_version not in ("auto", "1.0", "1.1"):
+            raise ValueError("model_version must be 'auto', '1.0' or '1.1'.")
+        version = self.model_version
         if self.model_path is None:
-            model_path_ = _download_checkpoint(self._default_checkpoint_file, self.model_size)
+            if version == "auto":
+                version = "1.0"
+            model_path_ = _download_checkpoint(self._default_checkpoint_file, self.model_size, version)
         else:
             model_path_ = Path(self.model_path).expanduser()
             if not model_path_.is_file():
@@ -242,6 +264,8 @@ class LatticeBaseEstimator(BaseEstimator):
         checkpoint = _torch_load_checkpoint(model_path_)
         self.model_path_ = model_path_
         self.model_version_ = checkpoint_version(checkpoint)
+        if version != "auto" and self.model_version_ != version:
+            raise ValueError(f"Checkpoint version {self.model_version_} does not match model_version={version!r}.")
         # Adaptation utilities also load a network without calling fit().
         self.random_state_ = self.random_state
         if self.random_state == "auto":
@@ -250,6 +274,8 @@ class LatticeBaseEstimator(BaseEstimator):
             from ..v1_1 import _network
 
             self.model_size_ = v11_size(checkpoint, classification=self._classification)
+            if self.model_path is None and self.model_size_ != ("tiny" if self.model_size == "tiny" else "small"):
+                raise ValueError("Downloaded checkpoint does not match model_size.")
             self.model_config_ = dict(checkpoint.get("config", {}))
             self.model_impl_ = checkpoint.get("model_impl", "lattice_v1_1")
             self.model_ = _network(

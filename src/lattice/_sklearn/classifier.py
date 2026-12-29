@@ -144,6 +144,11 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         ``"default"`` uses ``hachure-ai/Lattice``; ``"tiny"`` uses the smaller
         ``hachure-ai/Lattice-tiny``. Ignored when ``model_path`` is given.
 
+    model_version : {"auto", "1.0", "1.1"}, default="auto"
+        The default downloads 1.0 or detects the version of a local checkpoint.
+        Set "1.1" to download the 1.1 release for the selected size.
+        An explicit version must match any supplied local checkpoint.
+
     device : Optional[str or torch.device], default=None
         Device to use for inference. If None, automatically selects CUDA if
         available, otherwise CPU. Can be specified as a string (``'cuda'``,
@@ -326,6 +331,7 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         categorical_indices: Optional[List[int]] = None,
         preprocessing: str = "auto",
         kv_cache_device: str = "auto",
+        model_version: str = "auto",
     ):
         self.n_estimators = n_estimators
         self.norm_methods = norm_methods
@@ -341,6 +347,7 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         self.kv_cache = kv_cache or os.environ.get("LATTICE_KV_CACHE", "0") == "1"
         self.model_path = model_path
         self.model_size = model_size
+        self.model_version = model_version
         self.device = device
         self.use_amp = use_amp
         self.use_fa3 = use_fa3

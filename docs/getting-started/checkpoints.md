@@ -2,7 +2,27 @@
 
 Both sizes use `cls.ckpt` for classification and `reg.ckpt` for regression.
 The estimators download revision `v1.0.1` from Hugging Face by default.
-ModelScope hosts the same weights in one repository.
+ModelScope hosts the same 1.0 weights in one repository.
+
+## Select a release
+
+Set `model_version="1.1"` to use [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
+or [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1).
+Each download uses the task entry in the repository's `config.json` and
+the checkpoint under `v1.1/` from the same pinned revision.
+
+```python
+from lattice import LatticeClassifier, LatticeRegressor
+
+clf = LatticeClassifier(model_version="1.1")
+reg = LatticeRegressor(model_version="1.1", model_size="tiny")
+```
+
+With `model_path`, the estimator reads a local file without contacting the
+Hub. The default `model_version="auto"` detects the file's version. Setting
+an explicit version checks that it matches the file.
+
+## Lattice 1.0 weights
 
 | Model | Parameters | `model_size` | Hugging Face | ModelScope |
 | --- | ---: | --- | --- | --- |
@@ -16,7 +36,7 @@ small_clf = LatticeClassifier(model_size="tiny")   # ~40 MB download
 full_reg = LatticeRegressor(model_size="default")  # ~150 MB download
 ```
 
-## Which size should I use?
+## Which 1.0 size should I use?
 
 | | Lattice (~38M) | Lattice-tiny (~10M) |
 | --- | --- | --- |

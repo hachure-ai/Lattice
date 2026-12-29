@@ -1,5 +1,6 @@
 """Exercise the offline API without downloading or bundling trained weights."""
 
+import json
 import pickle
 
 import numpy as np
@@ -44,6 +45,34 @@ def test_recipe(classification):
         np.testing.assert_array_equal(labels, plan.labels[:, np.arange(len(x)) % 3])
     else:
         np.testing.assert_array_equal(labels, plan.labels[:, None] * (torch.arange(len(x)) % 3))
+
+
+@pytest.mark.parametrize("size, repo", [("default", "hachure-ai/Lattice"), ("tiny", "hachure-ai/Lattice-tiny")])
+@pytest.mark.parametrize("task, filename", [("classification", "cls.ckpt"), ("regression", "reg.ckpt")])
+def test_hub_releases(tmp_path, monkeypatch, size, repo, task, filename):
+    from lattice._sklearn.base import _download_checkpoint
+
+    calls = []
+
+    def download(repo_id, filename, revision):
+        calls.append((repo_id, filename, revision))
+        return tmp_path / filename
+
+    monkeypatch.setattr("huggingface_hub.hf_hub_download", download)
+    index = tmp_path / "config.json"
+    index.write_text(json.dumps({"versions": {"1.1": {task: f"v1.1/{filename}"}}}))
+    assert _download_checkpoint(filename, size, "1.1") == tmp_path / "v1.1" / filename
+    revision = calls[0][2]
+    assert len(revision) == 40
+    assert calls == [(repo, "config.json", revision), (repo, f"v1.1/{filename}", revision)]
+    calls.clear()
+    index.write_text("{}")
+    with pytest.raises(ValueError, match="Lattice 1.1"):
+        _download_checkpoint(filename, size, "1.1")
+    assert calls == [(repo, "config.json", revision)]
+    calls.clear()
+    assert _download_checkpoint(filename, size) == tmp_path / filename
+    assert calls == [(repo, "config.json", "main"), (repo, filename, "v1.0.1")]
 
 
 def test_explicit_version_validation(tmp_path):
@@ -172,6 +201,9 @@ def test_auto_checkpoint(classifier, tmp_path):
     def predict(estimator):
         return estimator.predict_proba(x) if classifier else estimator.predict(x)
 
+    for version in ("1.0", "unknown"):
+        with pytest.raises(ValueError, match="model_version"):
+            public(model_path=path, model_version=version, device="cpu").fit(x, y)
     model = public(model_path=path, device="cpu")
     assert clone(model).get_params() == model.get_params()
     for kv, file in [(False, path), (True, packed)]:

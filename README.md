@@ -108,25 +108,28 @@ of categorical columns before calling `fit`.
 [Data and preprocessing](https://hachure-lattice.readthedocs.io/en/latest/getting-started/data/) ·
 [API reference](https://hachure-lattice.readthedocs.io/en/latest/reference/api/)
 
-### Local checkpoints for Lattice 1.0 and 1.1
+### Checkpoints for Lattice 1.0 and 1.1
 
-Install this checkout with `pip install -e .`. Pass the local checkpoint for
-each task to the same estimators. At fit time, Lattice reads the checkpoint
-contents to select the network and preprocessing. File names are arbitrary.
-Omitting `model_path` still selects the released Lattice 1.0 weights.
+Install this checkout with `pip install -e .`. Without a local path, the
+estimators still download 1.0 by default. Set `model_version="1.1"` to
+download the task-specific weights for [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
+or [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1).
 
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
 
-clf = LatticeClassifier(model_path="default/cls.ckpt", kv_cache=True)
+clf = LatticeClassifier(model_version="1.1", kv_cache=True)
 proba = clf.fit(X_train, y_class).predict_proba(X_test)
-print(clf.model_version_)  # "1.0" or "1.1"
 
-reg = LatticeRegressor(model_path="default/reg.ckpt", kv_cache=True)
+reg = LatticeRegressor(model_version="1.1", model_size="tiny", kv_cache=True)
 values = reg.fit(X_train, y_numeric).predict(X_test)
 ```
 
-The example uses the Small files. For Tiny, replace `default/` with `tiny/`.
+For a local file, use e.g. `LatticeClassifier(model_path="default/cls.ckpt")`.
+The default `model_version="auto"` detects the version from the contents at
+fit time. An explicit version must match the file. Check `model_version_`
+after fitting to see which version was loaded.
+
 The default `random_state="auto"` uses 42 for 1.0 and 0 for 1.1. Pass an
 integer to override it. The 1.1 loader accepts a raw PyTorch state dict
 or a mapping containing `state_dict` and an optional `config`. New files

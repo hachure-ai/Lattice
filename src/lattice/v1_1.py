@@ -1,4 +1,4 @@
-"""Lattice 1.1 single-target estimators using a local checkpoint.
+"""Lattice 1.1 single-target estimators with Hub or local checkpoints.
 
 The top-level estimators select this implementation for 1.1 checkpoints.
 Only inference with the fixed eight-member recipe is supported here.
@@ -21,7 +21,7 @@ from sklearn.utils.validation import (
     column_or_1d,
 )
 
-from ._sklearn.base import _torch_load_checkpoint
+from ._sklearn.base import _download_checkpoint, _torch_load_checkpoint
 from ._sklearn.checkpoint import checkpoint_version, v11_size
 from ._sklearn.sklearn_utils import validate_data
 from ._v11 import batching
@@ -48,7 +48,7 @@ class _Estimator(BaseEstimator):
     def __init__(
         self,
         *,
-        model_path: str | Path,
+        model_path: str | Path | None = None,
         model_size: str = "small",
         device: str | torch.device | None = None,
         kv_cache: bool = False,
@@ -63,7 +63,12 @@ class _Estimator(BaseEstimator):
         self.random_state = random_state
 
     def _load_model(self):
-        path = Path(self.model_path).expanduser()
+        if self.model_path is None:
+            filename = "cls.ckpt" if self._classification else "reg.ckpt"
+            size = "default" if self.model_size == "small" else self.model_size
+            path = _download_checkpoint(filename, size, "1.1")
+        else:
+            path = Path(self.model_path).expanduser()
         if not path.is_file():
             raise FileNotFoundError(
                 f"Expected a local Lattice 1.1 state dict at {path}"
@@ -284,7 +289,7 @@ class LatticeClassifier(ClassifierMixin, _Estimator):
 
 
 class LatticeRegressor(RegressorMixin, _Estimator):
-    """Lattice 1.1 mean regressor. Pass a regression model_path."""
+    """Lattice 1.1 mean regressor with optional local weights."""
 
     _classification = False
 
