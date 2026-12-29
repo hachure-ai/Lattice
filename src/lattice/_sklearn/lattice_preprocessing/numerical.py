@@ -113,6 +113,11 @@ class LatticeNumericView:
             elif self.method != "none":
                 raise ValueError(f"Unknown Lattice transform: {self.method}")
         transformed = self._distribution(z)
+        if self.outlier_threshold is None:
+            self.X_transformed_ = (
+                transformed if self.tensor_output else transformed.cpu().numpy()
+            )
+            return self
         # ClipSigma uses two passes and sample (rather than population) std.
         mean, var, count = moments(transformed)
         std = (var * count / (count - 1).clamp_min(1)).sqrt().clamp_min(1e-6)
@@ -172,6 +177,8 @@ class LatticeNumericView:
         return _ndtri(probabilities).T.masked_fill(z.isnan(), torch.nan)
 
     def _clip(self, z):
+        if self.outlier_threshold is None:
+            return z
         delta = z.abs().log1p()
         return torch.minimum(torch.maximum(z, self.lower_ - delta), self.upper_ + delta)
 

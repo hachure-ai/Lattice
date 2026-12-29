@@ -35,6 +35,14 @@ NVIDIA structured-data-models
   src/lattice/_sklearn/lattice_preprocessing/LICENSE and NOTICE, with SPDX
   headers in numerical.py and _kernels.py in that directory.
 
+  Portions of the Lattice 1.1 implementation are adapted from NVIDIA's
+  Kumo Tabular codebase.
+
+  TabFM portions of cell_embedding.py and nn/glu.py copyright 2026 Google LLC
+  (Apache License 2.0). The TabICLv2 portions of nn/scaling.py are
+  copyright (c) 2025, Soda team @ Inria, under the BSD 3-Clause License
+  reproduced at src/lattice/_model/LICENSE.
+
 scikit-learn
   Source: https://github.com/scikit-learn/scikit-learn
   Copyright (c) 2007-2026 The scikit-learn developers. License: BSD 3-Clause.

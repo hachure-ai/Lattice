@@ -1,0 +1,298 @@
+"""Lattice 1.1 single-target estimators with Hub or local checkpoints.
+
+The top-level estimators select this implementation for 1.1 checkpoints.
+Only inference with the fixed eight-member recipe is supported here.
+"""
+
+from __future__ import annotations
+
+from contextlib import nullcontext
+from copy import copy
+from pathlib import Path
+
+import numpy as np
+import torch
+from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
+from sklearn.preprocessing import StandardScaler
+from sklearn.utils.multiclass import check_classification_targets
+from sklearn.utils.validation import (
+    check_consistent_length,
+    check_is_fitted,
+    column_or_1d,
+)
+
+from ._sklearn.base import _download_checkpoint, _torch_load_checkpoint
+from ._sklearn.checkpoint import checkpoint_version, v11_size
+from ._sklearn.sklearn_utils import validate_data
+from ._v11 import batching
+from ._v11.many_class import NATIVE_CLASSES
+from ._v11.model import Network
+from ._v11.preprocessing import MEMBERS, Ensemble
+
+__all__ = ["LatticeClassifier", "LatticeRegressor"]
+
+
+@torch.inference_mode()
+def _network(weights, *, classification, size, device):
+    model = Network(classification=classification, size=size, device=device)
+    try:
+        model.load_state_dict(weights, strict=True)
+    except RuntimeError as exc:
+        raise ValueError("Checkpoint does not match the Lattice 1.1 size or task.") from exc
+    return model.eval()
+
+
+class _Estimator(BaseEstimator):
+    n_estimators = MEMBERS
+
+    def __init__(
+        self,
+        *,
+        model_path: str | Path | None = None,
+        model_size: str = "small",
+        device: str | torch.device | None = None,
+        kv_cache: bool = False,
+        categorical_indices: list[int] | None = None,
+        random_state: int = 0,
+    ):
+        self.model_path = model_path
+        self.model_size = model_size
+        self.device = device
+        self.kv_cache = kv_cache
+        self.categorical_indices = categorical_indices
+        self.random_state = random_state
+
+    def _load_model(self):
+        if self.model_path is None:
+            filename = "cls.ckpt" if self._classification else "reg.ckpt"
+            size = "default" if self.model_size == "small" else self.model_size
+            path = _download_checkpoint(filename, size, "1.1")
+        else:
+            path = Path(self.model_path).expanduser()
+        if not path.is_file():
+            raise FileNotFoundError(
+                f"Expected a local Lattice 1.1 state dict at {path}"
+            )
+        checkpoint = _torch_load_checkpoint(path)
+        if checkpoint_version(checkpoint) != "1.1":
+            raise ValueError("Expected a Lattice 1.1 checkpoint.")
+        if v11_size(checkpoint, classification=self._classification) != self.model_size:
+            raise ValueError("Checkpoint does not match the Lattice 1.1 model_size.")
+        self.model_ = _network(
+            checkpoint.get("state_dict", checkpoint),
+            classification=self._classification,
+            size=self.model_size,
+            device=self.device_,
+        )
+
+    def _autocast(self):
+        if (
+            self.device_.type == "cuda"
+            and torch.cuda.get_device_capability(self.device_)[0] >= 8
+        ):
+            return torch.autocast("cuda", dtype=torch.bfloat16)
+        return nullcontext()
+
+    def fit(self, X, y):
+        """Fit transforms on the training rows and optionally cache their context."""
+        return self._fit(X, y)
+
+    @torch.inference_mode()
+    def _fit(self, X, y, *, owner=None):
+        for key in ("is_fitted_", "model_", "ensemble_", "cache_", "support_"):
+            self.__dict__.pop(key, None)
+        if self.model_size not in ("small", "tiny"):
+            raise ValueError("model_size must be 'small' or 'tiny'")
+        if not isinstance(self.kv_cache, bool):
+            raise TypeError("kv_cache must be a boolean")
+        if (
+            not isinstance(self.random_state, (int, np.integer))
+            or self.random_state < 0
+        ):
+            raise ValueError("random_state must be a nonnegative integer")
+        if y is None:
+            raise ValueError("A target vector y is required")
+        if not hasattr(X, "shape"):
+            X = np.asarray(X)
+        y = column_or_1d(y)
+        if X.ndim != 2 or X.shape[1] == 0 or len(y) < 2:
+            raise ValueError("Provide at least two training rows and one feature")
+        check_consistent_length(X, y)
+        if owner is None:
+            X, y = validate_data(self, X, y, dtype=None, skip_check_array=True)
+            if self._classification:
+                check_classification_targets(y)
+        else:
+            # The public estimator already validated the columns and target.
+            self.n_features_in_ = owner.n_features_in_
+            if hasattr(owner, "feature_names_in_"):
+                self.feature_names_in_ = owner.feature_names_in_
+        if self._classification:
+            self.classes_, labels = np.unique(y, return_inverse=True)
+            if len(self.classes_) < 2:
+                raise ValueError("Classification requires at least 2 classes")
+            if len(self.classes_) > NATIVE_CLASSES and self.kv_cache:
+                raise ValueError("For more than 10 classes, set kv_cache=False")
+        else:
+            if not np.isfinite(np.asarray(y, dtype=np.float64)).all():
+                raise ValueError("Regression targets must be finite")
+            self.scaler_ = StandardScaler()
+            labels = self.scaler_.fit_transform(y.reshape(-1, 1)).ravel()
+        self.device_ = torch.device(
+            self.device or ("cuda" if torch.cuda.is_available() else "cpu")
+        )
+        if self.device_.type not in {"cuda", "cpu"}:
+            raise ValueError("Use a CPU or CUDA device")
+        if owner is None:
+            self._load_model()
+        else:
+            self.model_ = owner.model_
+        cat = self.categorical_indices
+        if cat is None and hasattr(X, "dtypes") and hasattr(X, "iloc"):
+            cat = [i for i, dtype in enumerate(X.dtypes) if dtype.kind not in "iuf"]
+        if cat is None and getattr(getattr(X, "dtype", None), "kind", None) in {
+            "O",
+            "U",
+            "S",
+        }:
+            cat = [
+                i
+                for i, column in enumerate(X.T)
+                if any(isinstance(value, (str, bytes)) for value in column)
+            ]
+        self.ensemble_ = Ensemble(
+            self._classification,
+            cat if cat is not None else [],
+            int(self.random_state),
+            self.device_,
+        )
+        x, targets = self.ensemble_.fit_transform(X, labels)
+        self.cache_ = None
+        if self.kv_cache:
+            self.cache_ = batching.build(self, x, targets)
+        else:
+            self.support_ = x, targets
+        self.is_fitted_ = True
+        return self
+
+    @torch.inference_mode()
+    def set_inference_device(self, device):
+        """Offload context on CPU save. Defer GPU staging to the first prediction."""
+        check_is_fitted(self, "is_fitted_")
+        device = torch.device(device)
+        if device.type not in {"cpu", "cuda"}:
+            raise ValueError("Use a CPU or CUDA device")
+        self.model_.to(device)
+        self.ensemble_.to(device)
+        if device.type == "cpu":
+            if self.cache_ is not None:
+                self.cache_ = self.cache_.cpu()
+            else:
+                self.support_ = tuple(t.cpu() for t in self.support_)
+        self.device_ = device
+        return self
+
+    @torch.inference_mode()
+    def _cpu_context(self):
+        """Snapshot the fitted context without moving the live model or its views."""
+        engine = copy(self)
+        del engine.model_
+        engine.device_ = torch.device("cpu")
+        if self.device_.type != "cpu":
+            engine.ensemble_ = copy(self.ensemble_)
+            engine.ensemble_.views = [copy(view) for view in self.ensemble_.views]
+            engine.ensemble_.to(engine.device_)
+            if self.cache_ is None:
+                engine.support_ = tuple(t.cpu() for t in self.support_)
+            else:
+                engine.cache_ = self.cache_.cpu()
+        return engine
+
+    def _stage_context(self):
+        # TabArena prepares weights before the timer. The table-dependent copy
+        # belongs to predict, once per reload, outside the query chunk loop.
+        device = next(self.model_.parameters()).device
+        if self.cache_ is None:
+            if self.support_[0].device != device:
+                self.support_ = tuple(t.to(device) for t in self.support_)
+            return
+        if self.cache_.device != device:
+            self.cache_ = self.cache_.to(device)
+        # Keep BF16 while offloaded. Convert only if actually serving on CPU.
+        reduced = (torch.float16, torch.bfloat16)
+        if device.type == "cpu" and any(
+            t.dtype in reduced for t in self.cache_._tensors()
+        ):
+            self.cache_ = self.cache_._apply_tensor(
+                lambda t: t.float() if t.dtype in reduced else t
+            )
+
+    def _chunk(self, encoded, *, return_logits=False):
+        g = self.ensemble_
+        x = g.transform(encoded)
+        with self._autocast():
+            if self.cache_ is not None:
+                dtype = torch.long if self._classification else torch.float32
+                y = x.new_empty((MEMBERS, 0), dtype=dtype)
+                out = self.model_(x, y, g.mask, cache=self.cache_)
+            else:
+                context, y = self.support_
+                batch = batching.build_batch(
+                    self, context.size(1) + len(encoded), x.size(-1)
+                )
+                parts = []
+                for i in range(0, MEMBERS, batch):
+                    sl = slice(i, i + batch)
+                    inputs = torch.cat([context[sl], x[sl]], dim=1)
+                    k = len(self.classes_) if self._classification else 0
+                    parts.append(self.model_(
+                        inputs, y[sl], g.mask[sl],
+                        many_classes=k if k > NATIVE_CLASSES else None,
+                    ))
+                out = torch.cat(parts)
+        if self._classification:
+            aligned = out.float().gather(
+                2, g.labels[:, None, :].expand(-1, len(encoded), -1)
+            )
+            logits = aligned.mean(0)
+            return logits if return_logits else logits.softmax(-1)
+        values = out.float().mul_(g.labels[:, None, None])
+        values.mul_(float(self.scaler_.scale_[0])).add_(float(self.scaler_.mean_[0]))
+        return values.mean((0, 2))
+
+    @torch.inference_mode()
+    def _predict(self, X, *, return_logits=False):
+        check_is_fitted(self, "is_fitted_")
+        if not hasattr(X, "shape"):
+            X = np.asarray(X)
+        X = validate_data(self, X, reset=False, skip_check_array=True)
+        if X.ndim != 2 or not len(X):
+            raise ValueError("Expected a nonempty two-dimensional table")
+        encoded = self.ensemble_.encoder.transform(X)
+        self._stage_context()
+        return batching.predict(self, encoded, return_logits=return_logits)
+
+
+class LatticeClassifier(ClassifierMixin, _Estimator):
+    """Lattice 1.1 classifier. For more than ten classes, use kv_cache=False."""
+
+    _classification = True
+
+    def predict_proba(self, X):
+        """Return probabilities ordered by classes_."""
+        return self._predict(X)
+
+    def predict(self, X):
+        """Return labels in the input target's vocabulary."""
+        probabilities = self.predict_proba(X)
+        return self.classes_[probabilities.argmax(axis=1)]
+
+
+class LatticeRegressor(RegressorMixin, _Estimator):
+    """Lattice 1.1 mean regressor with optional local weights."""
+
+    _classification = False
+
+    def predict(self, X):
+        """Return one mean prediction per input row in the original units."""
+        return self._predict(X)

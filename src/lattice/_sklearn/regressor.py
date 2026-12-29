@@ -9,7 +9,7 @@ import warnings
 from pathlib import Path
 import multiprocessing as mp
 from collections import OrderedDict
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Literal
 
 import numpy as np
 import torch
@@ -19,7 +19,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.utils.validation import check_is_fitted
 
 from .base import LatticeBaseEstimator
-from .sklearn_utils import validate_data, _num_samples
+from .sklearn_utils import validate_data
 
 from lattice import InferenceConfig
 from lattice._model.kv_cache import LatticeCache
@@ -107,12 +107,18 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
     model_path : str | Path, optional
         Path to a local checkpoint file. If omitted, ``reg.ckpt`` is downloaded
         from the Hugging Face Hub (``hachure-ai/Lattice``) on first use and
-        cached locally. Pass a local path for offline use.
+        cached locally. Local checkpoints select Lattice 1.0 or 1.1 at fit time.
+        Lattice 1.1 uses a fixed eight-member recipe and automatic batching.
 
     model_size : {"default", "tiny"}, default="default"
         Released checkpoint repository to download when ``model_path`` is None.
         ``"default"`` uses ``hachure-ai/Lattice``; ``"tiny"`` uses the smaller
         ``hachure-ai/Lattice-tiny``. Ignored when ``model_path`` is given.
+
+    model_version : {"auto", "1.0", "1.1"}, default="auto"
+        The default downloads 1.0 or detects the version of a local checkpoint.
+        Set "1.1" to download the 1.1 release for the selected size.
+        An explicit version must match any supplied local checkpoint.
 
     device : Optional[str or torch.device], default=None
         Device to use for inference. If None, automatically selects CUDA if
@@ -165,9 +171,9 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
         It only affects column-wise embedding (COL_CONFIG). For finer-grained control
         over all components, use ``inference_config``.
 
-    random_state : int or None, default=42
-        Random seed for reproducibility of ensemble generation, affecting feature
-        shuffling and other randomized operations.
+    random_state : int, None or "auto", default="auto"
+        "auto" preserves the checkpoint family's seed (42 for 1.0, 0 for 1.1).
+        An integer overrides it. None is supported only by Lattice 1.0.
 
     n_jobs : int or None, default=None
         Number of threads to use for PyTorch in case the model is run on CPU.
@@ -260,6 +266,7 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
     """
 
     _default_checkpoint_file = "reg.ckpt"
+    _classification = False
 
     def __init__(
         self,
@@ -276,7 +283,7 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
         use_fa3: bool | str = "auto",
         offload_mode: str | bool = "auto",
         disk_offload_dir: Optional[str] = None,
-        random_state: int | None = 42,
+        random_state: int | None | Literal["auto"] = "auto",
         n_jobs: Optional[int] = None,
         verbose: bool = False,
         inference_config: Optional[InferenceConfig | Dict] = None,
@@ -284,6 +291,7 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
         categorical_indices: Optional[List[int]] = None,
         preprocessing: str = "auto",
         kv_cache_device: str = "auto",
+        model_version: str = "auto",
     ):
         self.n_estimators = n_estimators
         self.norm_methods = norm_methods
@@ -295,6 +303,7 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
         self.kv_cache = kv_cache or os.environ.get("LATTICE_KV_CACHE", "0") == "1"
         self.model_path = model_path
         self.model_size = model_size
+        self.model_version = model_version
         self.device = device
         self.use_amp = use_amp
         self.use_fa3 = use_fa3
@@ -343,6 +352,8 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
 
         X, y = validate_data(self, X, y, dtype=None, skip_check_array=True)
         self.batching_info_ = []
+        if self._prepare_fit(X, y):
+            return self
 
         # Ensure y is numeric
         y = np.asarray(y, dtype=np.float32)
@@ -358,18 +369,6 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
                 stacklevel=2,
             )
             y = y.ravel()
-
-        # Device setup
-        self._resolve_device()
-
-        # Inference configuration
-        self.n_samples_in_ = _num_samples(X)
-        self._build_inference_config()
-
-        # Load the pre-trained LatticeModel model
-        self._load_model()
-        self.model_.to(self.device_)
-        self._maybe_install_fastpath(self.n_samples_in_)
 
         # Scale target values
         self.y_scaler_ = StandardScaler()
@@ -685,6 +684,10 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
             specified in the list and values as the corresponding predictions.
         """
         check_is_fitted(self)
+        if self._v11 is not None:
+            if mask_nan_features or output_type != "mean" or alphas is not None:
+                raise ValueError("Lattice 1.1 supports mean prediction only, without feature masking.")
+            return self._v11.predict(X)
         self._move_cache_to_device(for_inference=True)
         if isinstance(X, np.ndarray) and len(X.shape) == 1:
             # Reject 1D arrays to maintain sklearn compatibility

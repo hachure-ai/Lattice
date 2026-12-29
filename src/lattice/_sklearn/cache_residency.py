@@ -7,11 +7,13 @@ from collections import OrderedDict
 import torch
 
 
-def available_bytes(device):
+def available_bytes(device, *, limit=None):
+    """Available CUDA bytes, optionally bounded by a process allocation budget."""
     free, _ = torch.cuda.mem_get_info(device)
-    return (
-        free + torch.cuda.memory_reserved(device) - torch.cuda.memory_allocated(device)
-    )
+    reserved = torch.cuda.memory_reserved(device)
+    allocated = torch.cuda.memory_allocated(device)
+    available = free + reserved - allocated
+    return available if limit is None else max(0, min(available, limit - allocated))
 
 
 def on_cuda(cache):

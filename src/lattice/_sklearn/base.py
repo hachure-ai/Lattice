@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 import copy
@@ -20,6 +21,7 @@ from sklearn.utils.validation import check_is_fitted
 
 from lattice import InferenceConfig
 
+from .checkpoint import checkpoint_version, v11_size
 from .sklearn_utils import _num_samples, validate_data
 
 
@@ -34,9 +36,13 @@ CHECKPOINT_REPOS = {
 }
 #: Released weights revision, pinned for reproducible downloads.
 CHECKPOINT_REVISION = "v1.0.1"
+V11_REVISIONS = {
+    "default": "c5e091638476696c72d1939ba1a9bf0663482a09",
+    "tiny": "8ca5713576284cfe6676cb3d5d2ea21845dff19e",
+}
 
 
-def _download_checkpoint(filename: str, model_size: str = "default") -> Path:
+def _download_checkpoint(filename: str, model_size: str = "default", model_version: str = "1.0") -> Path:
     """Fetch a released checkpoint from the Hugging Face Hub (locally cached)."""
     try:
         repo_id = CHECKPOINT_REPOS[model_size]
@@ -51,6 +57,17 @@ def _download_checkpoint(filename: str, model_size: str = "default") -> Path:
             "model_path is required when huggingface_hub is not installed. "
             "Install it with `pip install huggingface_hub`, or pass model_path."
         ) from exc
+    if model_version == "1.1":
+        revision = V11_REVISIONS[model_size]
+        index = hf_hub_download(repo_id=repo_id, filename="config.json", revision=revision)
+        task = {"cls.ckpt": "classification", "reg.ckpt": "regression"}[filename]
+        manifest = json.loads(Path(index).read_text(encoding="utf-8"))
+        path = manifest.get("versions", {}).get("1.1", {}).get(task)
+        if not isinstance(path, str) or Path(path).parent != Path("v1.1") or not path.endswith(".ckpt"):
+            raise ValueError(f"Expected a Lattice 1.1 {task} checkpoint in config.json")
+        return Path(hf_hub_download(repo_id=repo_id, filename=path, revision=revision))
+    if model_version != "1.0":
+        raise ValueError(f"Unknown model_version={model_version!r}.")
     # The Hub counts requests for config.json. This metadata is optional and
     # must not prevent loading a cached checkpoint when the Hub is unavailable.
     try:
@@ -198,6 +215,8 @@ class LatticeBaseEstimator(BaseEstimator):
 
     #: Fitted support caches belong to the estimator, not the shared network.
     supports_external_kv_cache = True
+    _v11 = None
+    model_version = "auto"  # Pickles saved before version selection.
 
     #: Cell budget (``rows x features``) for one cached test forward pass.
     #: Only used on the KV-cache prediction path, where query rows are
@@ -227,25 +246,48 @@ class LatticeBaseEstimator(BaseEstimator):
 
         Raises
         ------
-        AssertionError
-            If the checkpoint doesn't contain the required 'config' or 'state_dict' keys.
-
         ValueError
-            If an explicit ``model_path`` does not point to an existing file.
+            If the file is missing or the checkpoint layout is unsupported.
         """
+        if self.model_version not in ("auto", "1.0", "1.1"):
+            raise ValueError("model_version must be 'auto', '1.0' or '1.1'.")
+        version = self.model_version
         if self.model_path is None:
-            model_path_ = _download_checkpoint(self._default_checkpoint_file, self.model_size)
+            if version == "auto":
+                version = "1.0"
+            model_path_ = _download_checkpoint(self._default_checkpoint_file, self.model_size, version)
         else:
-            model_path_ = Path(self.model_path) if isinstance(self.model_path, str) else self.model_path
-            if not model_path_.exists():
+            model_path_ = Path(self.model_path).expanduser()
+            if not model_path_.is_file():
                 raise ValueError(f"Checkpoint not found at '{model_path_}'.")
 
         checkpoint = _torch_load_checkpoint(model_path_)
-        assert "config" in checkpoint, "The checkpoint doesn't contain the model configuration."
-        assert "state_dict" in checkpoint, "The checkpoint doesn't contain the model state."
-
         self.model_path_ = model_path_
+        self.model_version_ = checkpoint_version(checkpoint)
+        if version != "auto" and self.model_version_ != version:
+            raise ValueError(f"Checkpoint version {self.model_version_} does not match model_version={version!r}.")
+        # Adaptation utilities also load a network without calling fit().
+        self.random_state_ = self.random_state
+        if self.random_state == "auto":
+            self.random_state_ = 0 if self.model_version_ == "1.1" else 42
+        if self.model_version_ == "1.1":
+            from ..v1_1 import _network
+
+            self.model_size_ = v11_size(checkpoint, classification=self._classification)
+            if self.model_path is None and self.model_size_ != ("tiny" if self.model_size == "tiny" else "small"):
+                raise ValueError("Downloaded checkpoint does not match model_size.")
+            self.model_config_ = dict(checkpoint.get("config", {}))
+            self.model_impl_ = checkpoint.get("model_impl", "lattice_v1_1")
+            self.model_ = _network(
+                checkpoint.get("state_dict", checkpoint),
+                classification=self._classification,
+                size=self.model_size_,
+                device=self.device_,
+            )
+            return
+
         config = dict(checkpoint["config"])
+        config.pop("lattice_version", None)
         # Legacy checkpoints may carry a vendor-prefixed table-encoder flag.
         # The release inference path has no such switch, so drop the key.
         for key in [k for k in config if k.endswith("_table_encoder")]:
@@ -260,6 +302,61 @@ class LatticeBaseEstimator(BaseEstimator):
             path=model_path_,
         )
         self.model_.eval()
+
+    def _prepare_fit(self, X, y):
+        """Load once, then fit the 1.1 context or prepare the 1.0 inference path."""
+        self._v11 = None
+        # Release the previous fitted context before allocating the next network.
+        for attr in ("model_", "model_version_", "model_size_", "model_kv_cache_", "ensemble_generator_",
+                     "X_encoder_", "y_encoder_", "y_scaler_", "model_config_", "model_impl_", "inference_config_"):
+            self.__dict__.pop(attr, None)
+        self._resolve_device()
+        self.n_samples_in_ = _num_samples(X)
+        self._load_model()
+        if self.model_version_ == "1.0":
+            self._build_inference_config()
+            self.model_.to(self.device_)
+            self._maybe_install_fastpath(self.n_samples_in_)
+            return False
+
+        from .. import v1_1
+
+        classification = self._classification
+        if (self.n_estimators != v1_1.MEMBERS or self.ensemble_mode != "global"
+                or not self._use_lattice_preprocessing()):
+            raise ValueError("Lattice 1.1 requires n_estimators=8 and its fixed preprocessing.")
+        if self.feat_shuffle_method != "latin" or self.outlier_threshold != (4.0 if classification else 3.0):
+            raise ValueError("Lattice 1.1 uses fixed feature shuffling and outlier handling.")
+        if classification and (self.class_shuffle_method != "shift" or not self.average_logits
+                               or self.softmax_temperature not in (None, 1.0)):
+            raise ValueError("Lattice 1.1 uses fixed label permutations and logit averaging.")
+        if (
+            self.batch_size not in (8, "auto", None)
+            or self.inference_config is not None
+            or self.use_amp not in ("auto", True)
+            or self.use_fa3 not in ("auto", False)
+            or self.offload_mode != "auto"
+            or self.disk_offload_dir is not None
+        ):
+            raise ValueError("Lattice 1.1 requires automatic batching, precision and device placement.")
+        if self.kv_cache not in (False, True, "kv") or self.kv_cache_device != "auto":
+            raise ValueError("Lattice 1.1 supports kv_cache=False or True with automatic placement.")
+        if classification and not self.support_many_classes and len(np.unique(y)) > v1_1.NATIVE_CLASSES:
+            raise ValueError("Enable support_many_classes for more than 10 classes.")
+        estimator = v1_1.LatticeClassifier if classification else v1_1.LatticeRegressor
+        engine = estimator(
+            model_path=self.model_path_,
+            model_size=self.model_size_,
+            device=self.device_,
+            kv_cache=bool(self.kv_cache),
+            categorical_indices=self.categorical_indices,
+            random_state=self.random_state_,
+        )
+        self._v11 = engine._fit(X, y, owner=self)
+        if classification:
+            self.classes_ = engine.classes_
+            self.n_classes_ = len(engine.classes_)
+        return True
 
     def _maybe_install_fastpath(self, n_rows: int) -> bool:
         """Select QK + ICL under AMP and ICL alone for FP32.
@@ -346,7 +443,7 @@ class LatticeBaseEstimator(BaseEstimator):
             n_estimators=self.n_estimators, classification=classification,
             categorical_mask=self.X_encoder_.categorical_mask_,
             category_route=self.X_encoder_.category_route_, device=self.device_,
-            random_state=self.random_state, outlier_threshold=self.outlier_threshold,
+            random_state=self.random_state_, outlier_threshold=self.outlier_threshold,
             feat_shuffle_method=self.feat_shuffle_method,
             class_shuffle_method=getattr(self, "class_shuffle_method", "shift"),
             tensor_output=True,
@@ -374,7 +471,7 @@ class LatticeBaseEstimator(BaseEstimator):
         options = dict(
             classification=classification, n_estimators=self.n_estimators,
             feat_shuffle_method=self.feat_shuffle_method,
-            outlier_threshold=self.outlier_threshold, random_state=self.random_state,
+            outlier_threshold=self.outlier_threshold, random_state=self.random_state_,
             ensemble_mode=self.ensemble_mode,
         )
         if classification:
@@ -434,6 +531,8 @@ class LatticeBaseEstimator(BaseEstimator):
             Cross-fitting costs ``n_fold`` extra fits.
         """
         check_is_fitted(self)
+        if self._v11 is not None:
+            raise NotImplementedError("get_embeddings is unavailable for Lattice 1.1.")
         if n_fold is None:
             n_fold = 1
         if isinstance(n_fold, bool) or not isinstance(n_fold, (int, np.integer)) or n_fold < 1:
@@ -459,7 +558,7 @@ class LatticeBaseEstimator(BaseEstimator):
                 f"y must hold one label per row of X, got {labels.shape} for {n_samples} rows"
             )
 
-        random_state = getattr(self, "random_state", None)
+        random_state = getattr(self, "random_state_", self.random_state)
         if getattr(self, "classes_", None) is not None:
             splitter = StratifiedKFold(
                 n_splits=int(n_fold), shuffle=True, random_state=random_state
@@ -719,6 +818,11 @@ class LatticeBaseEstimator(BaseEstimator):
         CPU storage during serialization is not CPU inference. Cache conversion
         is deferred until prediction, when the execution device is known.
         """
+        if self._v11 is not None:
+            self._v11.set_inference_device(device)
+            self.device = device
+            self.device_ = self._v11.device_
+            return self
         self.device = device
         self._cache_residency_failed = False
         self._resolve_device()
@@ -835,6 +939,16 @@ class LatticeBaseEstimator(BaseEstimator):
         save_kv_cache = state.pop("_save_kv_cache", True)
         save_training_data = state.pop("_save_training_data", True)
 
+        if self._v11 is not None:
+            state["_v11"] = self._v11._cpu_context()
+            state.pop("model_", None)
+            if save_model_weights:
+                state["_model_state_dict"] = {k: v.cpu() for k, v in self.model_.state_dict().items()}
+            # load() applies the requested device after the CPU snapshot is read.
+            if "_save_model_weights" in self.__dict__:
+                state["device_"] = torch.device("cpu")
+            return state
+
         # Always exclude device-specific and reconstructable attributes
         state.pop("device_", None)
         state.pop("inference_config_", None)
@@ -888,6 +1002,25 @@ class LatticeBaseEstimator(BaseEstimator):
 
         Reconstructs device-specific attributes and reloads the model.
         """
+
+        if state.get("_v11") is not None:
+            weights = state.pop("_model_state_dict", None)
+            self.__dict__.update(state)
+            if weights is not None:
+                from ..v1_1 import _network
+
+                self._v11.model_ = _network(
+                    weights, classification=self._classification, size=self.model_size_,
+                    device=self._v11.device_,
+                )
+            elif not hasattr(self._v11, "model_"):
+                self._v11._load_model()
+            self.model_ = self._v11.model_
+            if self.device_.type == "cuda" and not torch.cuda.is_available():
+                self.device_ = torch.device("cpu")
+            if self.device_ != self._v11.device_:
+                self.set_inference_device(self.device_)
+            return
 
         metadata = state.pop("_persistence_metadata", None)
         model_state_dict = state.pop("_model_state_dict", None)
@@ -982,6 +1115,10 @@ class LatticeBaseEstimator(BaseEstimator):
         check_is_fitted(self)
 
         has_kv_cache = hasattr(self, "model_kv_cache_") and self.model_kv_cache_ is not None
+        if self._v11 is not None:
+            has_kv_cache = self._v11.cache_ is not None
+            if has_kv_cache and not save_kv_cache:
+                raise ValueError("A cached Lattice 1.1 fit requires save_kv_cache=True.")
         if not save_training_data and not (save_kv_cache and has_kv_cache):
             raise ValueError(
                 "Cannot exclude training data when KV cache is not available or not being saved. "
@@ -1024,6 +1161,10 @@ class LatticeBaseEstimator(BaseEstimator):
         with open(path, "rb") as f:
             obj = pickle.load(f)
 
+        if device is None and obj._v11 is not None:
+            device = obj.device or ("cuda" if torch.cuda.is_available() else "cpu")
+            if torch.device(device).type == "cuda" and not torch.cuda.is_available():
+                device = "cpu"
         if device is not None:
             obj.set_inference_device(device)
 

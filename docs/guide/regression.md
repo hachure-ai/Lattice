@@ -13,6 +13,12 @@ units. Like the classifier, `fit` only prepares the support set; no weights chan
 
 ## Constructor reference
 
+The table describes the default Lattice 1.0 weights. To use a local 1.1 file,
+pass `model_path="default/reg.ckpt"` or `model_path="tiny/reg.ckpt"`.
+The regressor detects the size from the weights and uses eight members with
+automatic batching on CPU or CUDA. Lattice 1.1 currently supports mean predictions
+only. Use 1.0 for the quantile and prediction interval examples below.
+
 | Parameter | Default | What it does |
 | --- | --- | --- |
 | `n_estimators` | `8` | number of ensemble members |
@@ -32,7 +38,7 @@ units. Like the classifier, `fit` only prepares the support set; no weights chan
 | `use_fa3` | `"auto"` | Flash Attention 3 on/off, or size-based heuristic |
 | `offload_mode` | `"auto"` | where column embeddings live |
 | `disk_offload_dir` | `None` | directory for memory-mapped offloading |
-| `random_state` | `42` | seed for view generation |
+| `random_state` | `"auto"` | 42 for 1.0 and 0 for 1.1, or pass an explicit integer |
 | `n_jobs` | `None` | PyTorch CPU threads |
 | `verbose` | `False` | print inference details |
 | `inference_config` | `None` | fine-grained per-stage configuration |
