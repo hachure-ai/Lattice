@@ -163,9 +163,7 @@ class _Estimator(BaseEstimator):
             ]
         # Preserve the published seed-zero recipe and deeper recursive partitions.
         k = len(self.classes_) if self._classification else 0
-        diversify = (
-            self.model_size == "small" and self.random_state != 0 and 2 < k <= NATIVE_CLASSES**2
-        )
+        diversify = self.random_state != 0 and 2 < k <= NATIVE_CLASSES**2
         self.ensemble_ = Ensemble(
             self._classification,
             cat if cat is not None else [],

@@ -110,11 +110,8 @@ def test_paired_members(k):
     torch.testing.assert_close(train, plan.transform(plan.encoder.transform(x)), equal_nan=True)
 
 
-@pytest.mark.parametrize(
-    "size, seed, k",
-    [("small", 0, 5), ("small", 0, 14), ("small", 7, 2),
-     ("small", 7, 101), ("tiny", 7, 5), ("tiny", 7, 14)],
-)
+@pytest.mark.parametrize("size", ["small", "tiny"])
+@pytest.mark.parametrize("seed, k", [(0, 5), (0, 14), (7, 2), (7, 101)])
 def test_original_recipe_is_preserved(monkeypatch, size, seed, k):
     monkeypatch.setattr(LatticeClassifier, "_load_model", lambda self: None)
     n = max(2 * k, 15)
@@ -126,6 +123,21 @@ def test_original_recipe_is_preserved(monkeypatch, size, seed, k):
     assert len(model.support_) == 2
     assert all(torch.equal(a, b) for a, b in zip(model.support_, expected))
     assert torch.equal(model.ensemble_.labels, original.labels)
+
+
+@pytest.mark.parametrize("k", [3, 10, 11, 100])
+def test_multiclass_recipe_is_shared(monkeypatch, k):
+    monkeypatch.setattr(LatticeClassifier, "_load_model", lambda self: None)
+    x = np.random.default_rng(19).normal(size=(2 * k, 5))
+    y = np.arange(len(x)) % k
+    small, tiny = [
+        LatticeClassifier(model_size=size, random_state=7, device="cpu").fit(x, y)
+        for size in ("small", "tiny")
+    ]
+    assert small.ensemble_.diversify and tiny.ensemble_.diversify
+    for name in ("indices", "signs", "mask", "labels"):
+        assert torch.equal(getattr(small.ensemble_, name), getattr(tiny.ensemble_, name))
+    torch.testing.assert_close(small.support_, tiny.support_, rtol=0, atol=0)
 
 
 @pytest.mark.parametrize("k", [11, 14, 100])
@@ -173,13 +185,14 @@ def test_hierarchical_probabilities(k):
         torch.testing.assert_close(probs[..., 6:], torch.full((2, 3, 5), 1 / 10))
 
 
-def test_many_class_roundtrip(tmp_path):
+@pytest.mark.parametrize("seed", [0, 7])
+def test_many_class_roundtrip(tmp_path, seed):
     from lattice._v11.model import Network
 
     path = tmp_path / "tiny.pt"
     network = Network(classification=True, size="tiny", device=torch.device("cpu"))
     torch.save(network.state_dict(), path)
-    clf = LatticeClassifier(model_path=path, model_size="tiny", device="cpu")
+    clf = LatticeClassifier(model_path=path, model_size="tiny", device="cpu", random_state=seed)
     x = np.random.default_rng(57).normal(size=(36, 6))
     labels = np.array([f"class-{i % 14}" for i in range(33)])
     clf.fit(x[:33], labels)
