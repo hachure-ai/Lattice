@@ -16,13 +16,13 @@ def _load_input(
     cos_ptr,
     sin_ptr,
     row,
+    offsets,
     c,
     mask,
     channels: tl.constexpr,
     seq_len,
     num_heads,
 ) -> tl.tensor:
-    offsets = row[:, None] * channels
     value = tl.load(x_ptr + offsets + c, mask=mask, other=0).to(tl.float32)
     if cos_ptr is not None:
         first = c < channels // 2
@@ -40,22 +40,30 @@ def _load_input(
     return value
 
 
-@triton.jit(do_not_specialize=["rows", "seq_len", "num_heads"])
+@triton.jit(do_not_specialize=["rows", "seq_len", "num_heads", "key_length"])
 def _rms_norm_cast_kernel(
     x_ptr,
     weight_ptr,
     cos_ptr,
     sin_ptr,
     out_ptr,
+    gain_ptr,
+    key_length,
     rows,
     seq_len,
     num_heads,
     channels: tl.constexpr,
     eps: tl.constexpr,
     block_rows: tl.constexpr,
+    packed_heads: tl.constexpr,
+    inplace: tl.constexpr,
 ) -> None:
     row = tl.program_id(0).to(tl.int64) * block_rows + tl.arange(0, block_rows)
     offsets = row[:, None] * channels
+    # The fresh projection interleaves H keys with H values per token.
+    source = offsets
+    if packed_heads:
+        source = offsets + (row // packed_heads)[:, None] * (packed_heads * channels)
     mask = row[:, None] < rows
     groups = tl.arange(0, channels // 4)[None, :]
     total = tl.full((block_rows, channels // 4), 0, tl.float32)
@@ -65,6 +73,7 @@ def _rms_norm_cast_kernel(
             cos_ptr,
             sin_ptr,
             row,
+            source,
             groups * 4 + i,
             mask,
             channels,
@@ -85,6 +94,7 @@ def _rms_norm_cast_kernel(
         cos_ptr,
         sin_ptr,
         row,
+        source,
         c,
         mask,
         channels,
@@ -94,7 +104,15 @@ def _rms_norm_cast_kernel(
     value *= tl.rsqrt(variance[:, None] / channels + eps)
     if weight_ptr is not None:
         value *= tl.load(weight_ptr + c).to(tl.float32)
-    tl.store(out_ptr + offsets + c, value, mask=mask)
+    if gain_ptr is not None:
+        # Preserve both intermediate low-precision roundings in LogScale.
+        dtype = out_ptr.dtype.element_ty
+        gain = tl.load(gain_ptr + row % num_heads).to(dtype).to(tl.float32)
+        # Match the original CUDA float32 log before rounding to the query dtype.
+        log_length = tl.log(key_length).to(dtype).to(tl.float32)
+        scaled = value.to(dtype).to(tl.float32) * log_length
+        value = scaled.to(dtype).to(tl.float32) * gain[:, None]
+    tl.store(out_ptr + (source if inplace else offsets) + c, value, mask=mask)
 
 
 def rms_norm_cast(
@@ -103,8 +121,14 @@ def rms_norm_cast(
     eps: float,
     rope: tuple[Tensor, Tensor] | None,
     dtype: torch.dtype,
+    *,
+    gain: Tensor | None = None,
+    key_length: float = 1.0,
+    packed_heads: int = 0,
+    inplace: bool = False,
 ) -> Tensor:
-    x = x.contiguous()
+    if not packed_heads:
+        x = x.contiguous()
     if weight is not None:
         weight = weight.contiguous()
     cos, sin = (None, None) if rope is None else (table.contiguous() for table in rope)
@@ -112,7 +136,7 @@ def rms_norm_cast(
     rows = x.numel() // channels
     block_rows = 8
     grid = ((rows + block_rows - 1) // block_rows,)
-    out = torch.empty_like(x, dtype=dtype)
+    out = x if inplace else torch.empty_like(x, dtype=dtype, memory_format=torch.contiguous_format)
     with torch.cuda.device(x.device):
         cast(Any, _rms_norm_cast_kernel)[grid](
             x,
@@ -120,12 +144,16 @@ def rms_norm_cast(
             cos,
             sin,
             out,
+            gain,
+            key_length,
             rows,
             x.size(-3) if rope is not None else 1,
-            x.size(-2) if rope is not None else 1,
+            x.size(-2) if rope is not None or gain is not None else 1,
             channels,
             eps,
             block_rows,
+            packed_heads,
+            inplace,
             num_warps=4,
             enable_fp_fusion=False,
         )

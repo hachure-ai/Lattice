@@ -457,3 +457,44 @@ def test_column_chunking_with_replayed_kv_and_strided_buffer():
     torch.testing.assert_close(actual, expected, atol=2e-6, rtol=2e-5)
     replay = block(query, entry, batch_size_limit=3)
     torch.testing.assert_close(replay, expected, atol=2e-6, rtol=2e-5)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="Requires CUDA")
+@pytest.mark.parametrize("heads,width", [(4, 32), (8, 32), (8, 64)])
+@pytest.mark.parametrize("dtype", [torch.bfloat16, torch.float16])
+@torch.inference_mode()
+def test_projected_heads_match_separate_operations(heads, width, dtype):
+    pytest.importorskip("triton")
+    from lattice._v11.block import _RoPERMSNorm
+    from lattice._v11.nn import LogScale, RMSNorm, RotaryEmbedding
+    from lattice._v11.nn.attention import _project_heads
+
+    gen = torch.Generator(device="cuda").manual_seed(47)
+    norm = RMSNorm(width, eps=1e-6, elementwise_affine=False)
+    plain = torch.nn.Sequential(norm)
+    scale = LogScale(heads, device="cuda")
+    scale.head_scale.uniform_(-1, 1, generator=gen)
+    shape = (3, 17, heads, width)
+    x = torch.randn(shape, device="cuda", dtype=dtype, generator=gen)
+    with torch.autocast("cuda", dtype=dtype):
+        # The two large lengths exercise FP16 and BF16 log rounding boundaries.
+        for length in (0, 1, 37, 65537, 385880, 1695943):
+            actual = _project_heads(x, plain, scaling=scale, length=length)
+            expected = scale(plain(x), key_len=length)
+            assert torch.equal(actual, expected)
+        assert _project_heads(x, plain, scaling=scale, length=torch.tensor(37)) is None
+        assert _project_heads(x, plain, packed=True) is None
+        with scale.register_forward_hook(lambda *args: None):
+            assert _project_heads(x, plain, scaling=scale, length=37) is None
+        rotary = _RoPERMSNorm(RotaryEmbedding(width, device="cuda"), norm)
+        for transform in (plain, rotary):
+            for record in (True, False):
+                packed = torch.stack((x, -x), dim=-3)
+                k, v = packed.unbind(-3)
+                expected = transform(k)
+                actual = _project_heads(k, transform, packed=True, record=record)
+                assert torch.equal(actual, expected)
+                assert torch.equal(v, -x)
+                assert (actual.data_ptr() == k.data_ptr()) == (not record)
+                if record:
+                    assert actual.is_contiguous() and torch.equal(k, x)
