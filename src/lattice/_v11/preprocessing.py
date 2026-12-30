@@ -168,7 +168,7 @@ class Ensemble:
             signs.numpy()[:, None] * y, device=self.device, dtype=torch.float32
         )
 
-    def fit_transform(self, X, y):
+    def fit_transform(self, X, y, *, n_estimators=MEMBERS):
         encoded = self.encoder.fit_transform(X)
         x = torch.as_tensor(encoded, device=self.device, dtype=torch.float64)
         route = self.encoder.category_route_
@@ -187,6 +187,15 @@ class Ensemble:
         targets = self._plan(
             encoded, y, mask, ~mask if len(kept) else np.array([False])
         )
+        # Draw the full plan so every RNG stream matches the eight-member recipe.
+        # Restrict the plan before materializing feature tensors or building KV.
+        if n_estimators < MEMBERS:
+            for name in ("indices", "signs", "mask", "labels"):
+                setattr(self, name, getattr(self, name)[:n_estimators])
+            if self.lookup is not None:
+                *meta, table = self.lookup
+                self.lookup = (*meta, table[:n_estimators])
+            targets = targets[:n_estimators]
         blocks = [v.X_transformed_ for v in self.views]
         for view in self.views:
             del view.X_transformed_
@@ -204,6 +213,7 @@ class Ensemble:
         return self._assemble(x, blocks, fit=False)
 
     def _assemble(self, x, blocks, *, fit):
+        members = self.indices.size(0)
         values = [torch.cat((v, blocks[2]), dim=1) for v in blocks[:2]]
         if not self.positions:
             values = [x.new_zeros((len(x), 1))] * 2
@@ -215,9 +225,9 @@ class Ensemble:
         if self.lookup is not None:
             raw, dest, shifts, table = self.lookup
             idx = x.index_select(1, raw).long() + shifts
-            codes = table.index_select(1, idx.flatten()).view(MEMBERS, len(x), -1)
-        out = x.new_empty((MEMBERS, len(x), self.indices.size(1)), dtype=torch.float32)
-        for i in range(MEMBERS):
+            codes = table.index_select(1, idx.flatten()).view(members, len(x), -1)
+        out = x.new_empty((members, len(x), self.indices.size(1)), dtype=torch.float32)
+        for i in range(members):
             block = (values if self.classification and i < 4 else filled)[i % 2]
             if self.lookup is not None:
                 block = block.index_copy(1, dest, codes[i])

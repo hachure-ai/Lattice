@@ -75,6 +75,25 @@ def test_hub_releases(tmp_path, monkeypatch, size, repo, task, filename):
     assert calls == [(repo, "config.json", "main"), (repo, filename, "v1.0.1")]
 
 
+@pytest.mark.parametrize("k", [0, 2, 5, 11])
+@pytest.mark.parametrize("seed", [0, 7])
+def test_tiny_four_member_prefix(monkeypatch, k, seed):
+    cls = LatticeClassifier if k else LatticeRegressor
+    monkeypatch.setattr(cls, "_load_model", lambda self: None)
+    x = pd.concat([table()] * 3, ignore_index=True)
+    y = np.arange(len(x)) % (k or len(x))
+    full = cls(model_size="tiny", random_state=seed, device="cpu").fit(x, y)
+    half = clone(full).set_params(n_estimators=4).fit(x, y)
+    for a, b in zip(half.support_, full.support_, strict=True):
+        torch.testing.assert_close(a, b[:4], rtol=0, atol=0, equal_nan=True)
+    for name in ("indices", "signs", "mask", "labels"):
+        assert torch.equal(getattr(half.ensemble_, name), getattr(full.ensemble_, name)[:4])
+    query = full.ensemble_.encoder.transform(x.iloc[:5])
+    torch.testing.assert_close(
+        half.ensemble_.transform(query), full.ensemble_.transform(query)[:4], rtol=0, atol=0, equal_nan=True
+    )
+
+
 def test_explicit_version_validation(tmp_path):
     x = table()
     clf = LatticeClassifier(model_path=tmp_path / "missing.pt", device="cpu")
@@ -207,7 +226,8 @@ def test_many_class_roundtrip(tmp_path, seed):
 
 
 @pytest.mark.parametrize("classifier", [False, True])
-def test_offline_roundtrip(classifier, tmp_path):
+@pytest.mark.parametrize("members", [4, 8])
+def test_offline_roundtrip(classifier, members, tmp_path):
     # Exercise the actual architecture with a deterministic random state dict.
     from lattice._v11.model import Network
 
@@ -223,7 +243,7 @@ def test_offline_roundtrip(classifier, tmp_path):
     query = x.iloc[:3]
     results = []
     for kv in (False, True):
-        model = cls(model_path=checkpoint, model_size="tiny", device="cpu", kv_cache=kv)
+        model = cls(model_path=checkpoint, model_size="tiny", device="cpu", kv_cache=kv, n_estimators=members)
         model.fit(x, y)
 
         def get(m):

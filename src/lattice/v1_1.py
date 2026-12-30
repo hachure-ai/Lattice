@@ -1,7 +1,7 @@
 """Lattice 1.1 single-target estimators with Hub or local checkpoints.
 
 The top-level estimators select this implementation for 1.1 checkpoints.
-Only inference with the fixed eight-member recipe is supported here.
+Tiny can also use the first four members of the eight-member recipe.
 """
 
 from __future__ import annotations
@@ -55,6 +55,7 @@ class _Estimator(BaseEstimator):
         kv_cache: bool = False,
         categorical_indices: list[int] | None = None,
         random_state: int = 0,
+        n_estimators: int = MEMBERS,
     ):
         self.model_path = model_path
         self.model_size = model_size
@@ -62,6 +63,7 @@ class _Estimator(BaseEstimator):
         self.kv_cache = kv_cache
         self.categorical_indices = categorical_indices
         self.random_state = random_state
+        self.n_estimators = n_estimators
 
     def _load_model(self):
         if self.model_path is None:
@@ -104,6 +106,10 @@ class _Estimator(BaseEstimator):
             self.__dict__.pop(key, None)
         if self.model_size not in ("small", "tiny"):
             raise ValueError("model_size must be 'small' or 'tiny'")
+        if not isinstance(self.n_estimators, (int, np.integer)) or not (
+            self.n_estimators == MEMBERS or (self.model_size == "tiny" and self.n_estimators == 4)
+        ):
+            raise ValueError("n_estimators must be 8, or 4 for Tiny")
         if not isinstance(self.kv_cache, bool):
             raise TypeError("kv_cache must be a boolean")
         if (
@@ -171,7 +177,7 @@ class _Estimator(BaseEstimator):
             self.device_,
             diversify=diversify,
         )
-        x, targets = self.ensemble_.fit_transform(X, labels)
+        x, targets = self.ensemble_.fit_transform(X, labels, n_estimators=self.n_estimators)
         self.cache_ = None
         if self.kv_cache:
             self.cache_ = batching.build(self, x, targets)
@@ -243,7 +249,7 @@ class _Estimator(BaseEstimator):
         with self._autocast():
             if self.cache_ is not None:
                 dtype = torch.long if self._classification else torch.float32
-                y = x.new_empty((MEMBERS, 0), dtype=dtype)
+                y = x.new_empty((self.n_estimators, 0), dtype=dtype)
                 out = self.model_(x, y, g.mask, cache=self.cache_)
             else:
                 context, y = self.support_[:2]
@@ -252,7 +258,7 @@ class _Estimator(BaseEstimator):
                     self, context.size(1) + len(encoded), x.size(-1)
                 )
                 parts = []
-                for i in range(0, MEMBERS, batch):
+                for i in range(0, self.n_estimators, batch):
                     sl = slice(i, i + batch)
                     inputs = torch.cat([context[sl], x[sl]], dim=1)
                     k = len(self.classes_) if self._classification else 0

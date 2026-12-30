@@ -8,7 +8,6 @@ from .._model.kv_cache import KVCacheEntry
 from .._sklearn.adaptive_batching import estimate_memory
 from .._sklearn.cache_residency import available_bytes
 from .cache import Cache
-from .preprocessing import MEMBERS as N
 
 MAX_ROWS = 49152
 MAX_CELLS = 8388608
@@ -33,14 +32,15 @@ def memory(model, cols):
 
 
 def build_batch(owner, rows, cols):
+    members = int(owner.n_estimators)
     work, kv, fixed = memory(owner, cols)
     if owner.device_.type == "cpu":
         return 1
     free = available_bytes(owner.device_, limit=MEM_LIMIT)
     # Account for the parts of the ensemble already retained when the last slice is computed.
-    budget = min(free // 2, free - N * (rows * kv + fixed))
+    budget = min(free // 2, free - members * (rows * kv + fixed))
     limit = min(
-        N,
+        members,
         MAX_ROWS // rows,
         MAX_CELLS // (rows * cols),
         budget // (rows * (work + 2 * kv) + 2 * fixed),
@@ -49,26 +49,27 @@ def build_batch(owner, rows, cols):
 
 
 def query_chunk(owner, rows, cols):
+    members = owner.n_estimators
     if owner.device_.type == "cpu":
-        return max(1, min(rows, MAX_ROWS // N, MAX_CELLS // (N * cols)))
+        return max(1, min(rows, MAX_ROWS // members, MAX_CELLS // (members * cols)))
     work, _, _ = memory(owner, cols)
     # Already-resident KV has already been subtracted. Prefer splitting independent query rows.
     return max(
         1,
         min(
             rows,
-            MAX_ROWS // N,
-            MAX_CELLS // (N * cols),
+            MAX_ROWS // members,
+            MAX_CELLS // (members * cols),
             2_000_000 // cols,
-            available_bytes(owner.device_, limit=MEM_LIMIT) // (2 * N * work),
+            available_bytes(owner.device_, limit=MEM_LIMIT) // (2 * members * work),
         ),
     )
 
 
-def join(caches, batch):
-    if batch == N:
+def join(caches, batch, members):
+    if batch == members:
         return caches[0].freeze()
-    assert len(caches) * batch == N
+    assert len(caches) * batch == members
     combined = Cache()
 
     # Release each source layer after copying. Never hold a second whole KV at peak.
@@ -91,16 +92,16 @@ def join(caches, batch):
 def _build(owner, x, y, batch):
     collected = []
     with owner._autocast():
-        for i in range(0, N, batch):
+        for i in range(0, owner.n_estimators, batch):
             s = slice(i, i + batch)
             c = Cache()
             owner.model_(x[s], y[s], owner.ensemble_.mask[s], cache=c)
             collected.append(c)
-    return join(collected, batch)
+    return join(collected, batch, owner.n_estimators)
 
 
 def build(owner, x, y):
-    assert x.shape[0] == y.shape[0] == owner.n_estimators == N
+    assert x.shape[0] == y.shape[0] == owner.n_estimators
     width = x.shape[-1]
     batch = build_batch(owner, x.shape[1], width)
     while True:
