@@ -21,6 +21,7 @@ from sklearn.utils.validation import (
     column_or_1d,
 )
 
+from ._model.class_partition import group_bounds
 from ._sklearn.base import _download_checkpoint, _torch_load_checkpoint
 from ._sklearn.checkpoint import checkpoint_version, v11_size
 from ._sklearn.sklearn_utils import validate_data
@@ -160,11 +161,17 @@ class _Estimator(BaseEstimator):
                 for i, column in enumerate(X.T)
                 if any(isinstance(value, (str, bytes)) for value in column)
             ]
+        # Preserve the published seed-zero recipe and deeper recursive partitions.
+        k = len(self.classes_) if self._classification else 0
+        diversify = (
+            self.model_size == "small" and self.random_state != 0 and 2 < k <= NATIVE_CLASSES**2
+        )
         self.ensemble_ = Ensemble(
             self._classification,
             cat if cat is not None else [],
             int(self.random_state),
             self.device_,
+            diversify=diversify,
         )
         x, targets = self.ensemble_.fit_transform(X, labels)
         self.cache_ = None
@@ -172,6 +179,11 @@ class _Estimator(BaseEstimator):
             self.cache_ = batching.build(self, x, targets)
         else:
             self.support_ = x, targets
+            if diversify and k > NATIVE_CLASSES:
+                # Use the same within-group indices as the ICL leaves.
+                bounds = group_bounds(k, NATIVE_CLASSES)
+                local = [i for lo, hi in zip(bounds, bounds[1:]) for i in range(hi - lo)]
+                self.support_ += (targets.new_tensor(local)[targets],)
         self.is_fitted_ = True
         return self
 
@@ -236,7 +248,8 @@ class _Estimator(BaseEstimator):
                 y = x.new_empty((MEMBERS, 0), dtype=dtype)
                 out = self.model_(x, y, g.mask, cache=self.cache_)
             else:
-                context, y = self.support_
+                context, y = self.support_[:2]
+                row_labels = self.support_[2] if len(self.support_) > 2 else None
                 batch = batching.build_batch(
                     self, context.size(1) + len(encoded), x.size(-1)
                 )
@@ -248,6 +261,7 @@ class _Estimator(BaseEstimator):
                     parts.append(self.model_(
                         inputs, y[sl], g.mask[sl],
                         many_classes=k if k > NATIVE_CLASSES else None,
+                        row_labels=row_labels[sl] if row_labels is not None else None,
                     ))
                 out = torch.cat(parts)
         if self._classification:

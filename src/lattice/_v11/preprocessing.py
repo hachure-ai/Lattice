@@ -9,6 +9,8 @@ from lattice._sklearn.lattice_preprocessing.ensemble import LatticeEncoder
 from lattice._sklearn.lattice_preprocessing.numerical import LatticeNumericView
 from lattice._sklearn.lattice_preprocessing.support_mean import support_mean
 
+from .many_class import NATIVE_CLASSES
+
 MEMBERS = 8
 
 
@@ -30,10 +32,11 @@ class _View(LatticeNumericView):
 
 
 class Ensemble:
-    def __init__(self, classification, categorical_indices, seed, device):
+    def __init__(self, classification, categorical_indices, seed, device, *, diversify=False):
         self.classification = classification
         self.device = device
         self.seed = seed
+        self.diversify = diversify
         self.encoder = LatticeEncoder(
             categorical_indices=categorical_indices,
             onehot_width=0,
@@ -86,10 +89,37 @@ class Ensemble:
                 for v in (raw, dest, shifts, np.concatenate(tables, axis=1))
             )
 
-    def _plan(self, features, y, mask, numeric):
-        width = len(mask)
-        device = self.device if self.classification else torch.device("cpu")
-        generator = torch.Generator(device=device).manual_seed(self.seed)
+    def _paired_features(self, numeric, limit):
+        # Pair members with the same numeric view and missing-value policy.
+        rng = np.random.default_rng(self.seed)
+        first = np.array([0, 1, 4, 5])
+        width = len(numeric)
+        base = rng.permutation(width)
+        cols = np.empty((MEMBERS, width), dtype=np.int64)
+        cols[first] = rng.permuted(np.tile(base, (len(first), 1)), axis=1)
+        cols[first + 2] = cols[first, ::-1]
+        signs = np.ones((MEMBERS, width))
+        direction = rng.choice([-1.0, 1.0], size=(len(first), int(numeric.sum())))
+        signs[np.ix_(first, numeric)] = direction
+        signs[np.ix_(first + 2, numeric)] = -direction
+        return cols[:, :limit], signs
+
+    def _class_permutations(self, k):
+        if k > NATIVE_CLASSES:
+            # Independent stream for the assignments to hierarchical groups.
+            rng = np.random.default_rng([self.seed, 748831])
+            return np.stack([rng.permutation(k) for _ in range(MEMBERS)])
+        # A randomized Latin square balances the output slots for each class.
+        rng = np.random.default_rng(self.seed)
+        rows = []
+        while len(rows) < MEMBERS:
+            a, b, c = (rng.permutation(k) for _ in range(3))
+            rows.extend(c[(a[None, :] + b[:, None]) % k])
+        return np.stack(rows[:MEMBERS])
+
+    def _random_features(self, features, numeric, generator, limit):
+        device = generator.device
+        width = len(numeric)
         signs = np.ones((MEMBERS, width))
         for i in range(MEMBERS):
             signs[i, numeric] = (
@@ -101,26 +131,34 @@ class Ensemble:
                 .numpy()[0]
             )
         self._codes(features, generator)
+        base = torch.randperm(width, generator=generator, device=device)
+        rows = torch.randperm(width, generator=generator, device=device)
+        cols = torch.stack([base[(i - rows) % width][:limit] for i in range(MEMBERS)])
+        return cols.cpu().numpy(), signs
 
-        def perm(n):
-            return torch.randperm(n, generator=generator, device=device)
+    def _plan(self, features, y, mask, numeric):
+        device = self.device if self.classification else torch.device("cpu")
+        generator = torch.Generator(device=device).manual_seed(self.seed)
 
-        base, rows = perm(width), perm(width)
+        k = len(np.unique(y)) if self.classification else 0
         limit = 500 if self.classification else 1000
-        cols = (
-            torch.stack([base[(i - rows) % width][:limit] for i in range(MEMBERS)])
-            .cpu()
-            .numpy()
-        )
+        if self.diversify and k <= NATIVE_CLASSES:
+            self._codes(features, generator)
+            cols, signs = self._paired_features(numeric, limit)
+        else:
+            cols, signs = self._random_features(features, numeric, generator, limit)
         self.indices = torch.as_tensor(cols, device=self.device)
         self.signs = torch.as_tensor(signs, device=self.device).gather(1, self.indices)
         self.mask = torch.as_tensor(mask[cols], dtype=torch.bool, device=self.device)
         if self.classification:
-            k = len(np.unique(y))
-            offsets = torch.cat([perm(k) for _ in range((MEMBERS + k - 1) // k)])[
-                :MEMBERS
-            ]
-            self.labels = (torch.arange(k, device=device) - offsets[:, None]) % k
+            if self.diversify:
+                self.labels = torch.as_tensor(self._class_permutations(k), device=device)
+            else:
+                offsets = torch.cat([
+                    torch.randperm(k, generator=generator, device=device)
+                    for _ in range((MEMBERS + k - 1) // k)
+                ])[:MEMBERS]
+                self.labels = (torch.arange(k, device=device) - offsets[:, None]) % k
             return self.labels[:, torch.as_tensor(y, dtype=torch.long, device=device)]
         signs = (
             torch.empty(MEMBERS).bernoulli_(0.5, generator=generator).mul_(-2).add_(1)

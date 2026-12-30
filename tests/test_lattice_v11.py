@@ -91,6 +91,60 @@ def test_explicit_version_validation(tmp_path):
         clf.set_params(model_size="large").fit(x, np.arange(len(x)) % 2)
 
 
+@pytest.mark.parametrize("k", [3, 5, 8, 10])
+def test_paired_members(k):
+    x = pd.concat([table(), table()], ignore_index=True)
+    y = np.arange(len(x)) % k
+    plan = Ensemble(True, [1], 7, torch.device("cpu"), diversify=True)
+    train, targets = plan.fit_transform(x, y)
+    for i in (0, 1, 4, 5):
+        j = i + 2
+        assert torch.equal(plan.indices[i], plan.indices[j].flip(0))
+        numeric = ~plan.mask[i]
+        assert torch.equal(plan.signs[i, numeric], -plan.signs[j].flip(0)[numeric])
+    assert torch.equal(plan.labels.sort(1).values, torch.arange(k).expand(8, k))
+    for col in plan.labels.T:
+        counts = col.bincount(minlength=k)
+        assert counts.max() - counts.min() <= 1
+    assert torch.equal(targets, plan.labels[:, y])
+    torch.testing.assert_close(train, plan.transform(plan.encoder.transform(x)), equal_nan=True)
+
+
+@pytest.mark.parametrize(
+    "size, seed, k",
+    [("small", 0, 5), ("small", 0, 14), ("small", 7, 2),
+     ("small", 7, 101), ("tiny", 7, 5), ("tiny", 7, 14)],
+)
+def test_original_recipe_is_preserved(monkeypatch, size, seed, k):
+    monkeypatch.setattr(LatticeClassifier, "_load_model", lambda self: None)
+    n = max(2 * k, 15)
+    x = np.arange(n * 3).reshape(n, 3)
+    y = np.arange(n) % k
+    model = LatticeClassifier(model_size=size, random_state=seed, device="cpu").fit(x, y)
+    original = Ensemble(True, [], seed, torch.device("cpu"))
+    expected = original.fit_transform(x, y)
+    assert len(model.support_) == 2
+    assert all(torch.equal(a, b) for a, b in zip(model.support_, expected))
+    assert torch.equal(model.ensemble_.labels, original.labels)
+
+
+@pytest.mark.parametrize("k", [11, 14, 100])
+def test_local_row_labels(monkeypatch, k):
+    from lattice._model.class_partition import group_bounds
+
+    monkeypatch.setattr(LatticeClassifier, "_load_model", lambda self: None)
+    x = np.arange(k * 6).reshape(2 * k, 3)
+    model = LatticeClassifier(random_state=7, device="cpu").fit(x, np.arange(2 * k) % k)
+    _, labels, local = model.support_
+    assert torch.equal(labels[:, :k].sort(1).values, torch.arange(k).expand(8, k))
+    assert torch.unique(labels, dim=0).size(0) == 8
+    bounds = group_bounds(k, 10)
+    for lo, hi in zip(bounds, bounds[1:]):
+        mask = (labels >= lo) & (labels < hi)
+        assert torch.equal(local[mask], labels[mask] - lo)
+    assert local.min() == 0 and local.max() < 10
+
+
 @pytest.mark.parametrize("k", [11, 14, 25, 101])
 def test_hierarchical_probabilities(k):
     from lattice._v11.many_class import digit_embedding, hierarchical_logits

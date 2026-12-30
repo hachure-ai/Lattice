@@ -57,8 +57,12 @@ class Network(torch.nn.Module):
         *,
         cache: Cache | None = None,
         many_classes: int | None = None,
+        row_labels: Tensor | None = None,
     ) -> Tensor:  # [..., R_test, num_classes or num_quantiles]
-        x = self.row_embedding(x, y, categorical_mask, cache=cache, many_classes=many_classes)
+        x = self.row_embedding(
+            x, y if row_labels is None else row_labels, categorical_mask, cache=cache,
+            many_classes=many_classes if row_labels is None else None,
+        )
         x = self.row_project(x)
         if many_classes is not None:
             return hierarchical_logits(self.icl_block, x, y, many_classes)
