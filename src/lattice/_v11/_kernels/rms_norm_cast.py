@@ -3,18 +3,12 @@
 # Modified for standalone Lattice 1.1 inference.
 
 from collections.abc import Callable
-from typing import TypeAlias
 
 import torch
 import torch.nn.functional as F
 from torch import Tensor
 
-_RMSNormCast: TypeAlias = Callable[
-    [Tensor, Tensor | None, float, tuple[Tensor, Tensor] | None, torch.dtype],
-    Tensor,
-]
-
-_triton_rms_norm_cast: _RMSNormCast | None = None
+_triton_rms_norm_cast: Callable[..., Tensor] | None = None
 try:
     from lattice._v11._kernels.triton.rms_norm_cast import (
         rms_norm_cast as _triton_rms_norm_cast_impl,

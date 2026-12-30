@@ -10,8 +10,68 @@ from torch import nn
 from torch.nn import functional as F
 
 from ..._model.attention import sdpa_with_flattened_batch
-from .._memory import chunk_memory_limit
 from ..._model.kv_cache import KVCacheEntry
+from .._kernels.rms_norm_cast import _triton_rms_norm_cast
+from .._memory import chunk_memory_limit
+from .rms_norm import RMSNorm
+from .rope import RotaryEmbedding
+from .scaling import LogScale
+
+
+def _project_heads(x, transform, *, scaling=None, length=None, packed=False, record=False):
+    """Use only on fresh linear outputs. Preserve the gated row transform."""
+    if (
+        _triton_rms_norm_cast is None
+        or not x.is_cuda
+        or not x.numel()
+        or torch.is_grad_enabled()
+        or torch.compiler.is_compiling()
+        or not torch.is_autocast_enabled("cuda")
+        or x.dtype != torch.get_autocast_dtype("cuda")
+        or x.dtype not in (torch.float16, torch.bfloat16)
+        or x.size(-1) not in (32, 64)
+    ):
+        return None
+    if packed:
+        if x.ndim < 3 or x.stride()[-3:] != (2 * x.size(-2) * x.size(-1), x.size(-1), 1):
+            return None
+    elif type(scaling) is not LogScale or type(length) is not int:
+        return None
+    # The checkpoint wrapper is defined in block.py, which imports this module.
+    from ..block import _RoPERMSNorm
+
+    if type(transform) is _RoPERMSNorm and len(transform) == 2:
+        rotary = transform[0]
+        if type(rotary) is not RotaryEmbedding or rotary.inv_freq.shape != (x.size(-1) // 2,):
+            return None
+    elif type(transform) is nn.Sequential and len(transform) == 1:
+        rotary = None
+    else:
+        return None
+    norm = transform[-1]
+    if (
+        type(norm) is not RMSNorm
+        or norm.weight is not None
+        or norm.eps != 1e-6
+        or norm.normalized_shape != x.shape[-1:]
+    ):
+        return None
+    if scaling is not None and (
+        scaling.head_scale.shape != (x.size(-2),)
+        or not scaling.head_scale.is_contiguous()
+        or scaling.head_scale.device != x.device
+    ):
+        return None
+    for module in (transform, norm, rotary, scaling):
+        if module is not None and (module._forward_pre_hooks or module._forward_hooks):
+            return None
+    return _triton_rms_norm_cast(
+        x, None, norm.eps, None if rotary is None else rotary.tables(x), x.dtype,
+        gain=None if packed else scaling.head_scale,
+        key_length=1.0 if packed else float(max(1, length)),
+        packed_heads=x.size(-2) if packed else 0,
+        inplace=packed and not record,
+    )
 
 
 class SDPA(nn.Module):
@@ -87,22 +147,32 @@ class Attention(nn.Module):
         else:
             kv = F.linear(context, proj.weight[width:], proj.bias[width:])
             k, v = (x.unflatten(-1, heads) for x in kv.chunk(2, -1))
-            k = self.key_transform(k)
+            # A recorded K gets its own compact allocation. Only transient K
+            # shares storage with V, and we never overwrite an existing cache.
+            key = None
+            if kv.is_contiguous():
+                key = _project_heads(k, self.key_transform, packed=True, record=record)
+            k = self.key_transform(k) if key is None else key
             if record:
                 # A strided V view would keep the entire pre-normalization KV projection alive.
                 k = k.to(v.dtype).contiguous()
                 v = v.contiguous()
             del kv
             entry = KVCacheEntry(k, v)
-        q = self.query_transform(q)
-        if self.query_scaling is not None:
+        if self.query_scaling is None:
+            q = self.query_transform(q)
+        else:
             if lengths is not None:
                 length = lengths.unsqueeze(-1)
             elif mask is not None and mask.size(-1) > 1:
                 length = mask.sum(-1).squeeze(-2)
             else:
                 length = entry.key.size(-3)
-            q = self.query_scaling(q, key_len=length)
+            scaled = _project_heads(q, self.query_transform, scaling=self.query_scaling, length=length)
+            q = (
+                self.query_scaling(self.query_transform(q), key_len=length)
+                if scaled is None else scaled
+            )
         mixed = self.sdpa(q, entry.key, entry.value, lengths, mask).flatten(-2)
         out = self.out_lin(mixed if gate is None else mixed * gate)
         return (out, entry) if record else out
