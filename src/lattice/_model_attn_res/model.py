@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from lattice._model.base_model import LatticeModel
+from .._model.base_model import LatticeModel
 
 from .learning import AttnResICLearning
 

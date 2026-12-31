@@ -1,7 +1,6 @@
 [project]
-# The PyPI name `lattice` is taken by an unrelated project, so the distribution is
-# published as `hachure-lattice`. The import package stays `lattice`.
-name = "hachure-lattice"
+# TabArena installs this wheel alongside the pinned Lattice 1.0 distribution.
+name = "hachure-lattice-v11"
 dynamic = ["version"]
 description = "A tabular foundation model trained on synthetic data"
 readme = "README.md"
@@ -56,7 +55,7 @@ test = [
 ]
 text = ["pandas"]
 all = [
-    "hachure-lattice[test,smote]",
+    "hachure-lattice-v11[test,smote]",
 ]
 temporal = ["pandas>=2"]
 
@@ -71,11 +70,12 @@ path = "src/lattice/__about__.py"
 only-include = ["src/lattice", "README.md", "LICENSE", "NOTICE"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/lattice"]
+only-include = ["src/lattice"]
+sources = {"src/lattice" = "lattice_v11"}
 
 [tool.hatch.build.targets.wheel.force-include]
-"LICENSE" = "lattice/LICENSE"
-"NOTICE" = "lattice/NOTICE"
+"LICENSE" = "lattice_v11/LICENSE"
+"NOTICE" = "lattice_v11/NOTICE"
 
 [tool.hatch.envs.default]
 installer = "uv"

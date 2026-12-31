@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Union
 
-from lattice._model.learning import ICLearning
+from .._model.learning import ICLearning
 
 from .encoders import AttnResEncoder
 

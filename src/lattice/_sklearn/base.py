@@ -19,7 +19,7 @@ import sklearn
 from sklearn.base import BaseEstimator, clone
 from sklearn.utils.validation import check_is_fitted
 
-from lattice import InferenceConfig
+from .. import InferenceConfig
 
 from .checkpoint import checkpoint_version, v11_size
 from .sklearn_utils import _num_samples, validate_data
@@ -375,7 +375,7 @@ class LatticeBaseEstimator(BaseEstimator):
         """
         self.fastpath_enabled_ = False
         try:
-            from lattice._model import fastpath
+            from .._model import fastpath
         except ImportError:
             return False
 
@@ -409,7 +409,7 @@ class LatticeBaseEstimator(BaseEstimator):
     def _make_model(self):
         model_impl = getattr(self, "model_impl_", "lattice_fourier_hybrid_attn-res-interleave")
         module, name = resolve_model_implementation(model_impl)
-        model_cls = getattr(import_module(f"lattice.{module}"), name)
+        model_cls = getattr(import_module(f"..{module}", package=__package__), name)
         # Only this construction uses placeholder tensors. The checkpoint
         # supplies their storage through load_state_dict(assign=True).
         with torch.device("meta"):

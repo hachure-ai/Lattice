@@ -10,7 +10,7 @@ from torch import Tensor
 from torch.nn import Linear, Sequential, Sigmoid
 
 from .._model.kv_cache import KVCacheEntry
-from lattice._v11.nn import (
+from .nn import (
     LogScale,
     RMSNorm,
     RotaryEmbedding,

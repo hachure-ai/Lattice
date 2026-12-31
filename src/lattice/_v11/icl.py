@@ -15,11 +15,11 @@ from torch.nn import (
     Sequential,
 )
 
-from lattice._v11.attention_residual import BlockAttentionResidual
-from lattice._v11.block import LatticeBlock
+from .attention_residual import BlockAttentionResidual
+from .block import LatticeBlock
 from .cache import Cache
 from .many_class import embed_targets
-from lattice._v11.nn import LogScale, RMSNorm
+from .nn import LogScale, RMSNorm
 
 
 class ICLBlock(torch.nn.Module):

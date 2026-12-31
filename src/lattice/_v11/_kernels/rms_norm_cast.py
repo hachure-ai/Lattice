@@ -10,7 +10,7 @@ from torch import Tensor
 
 _triton_rms_norm_cast: Callable[..., Tensor] | None = None
 try:
-    from lattice._v11._kernels.triton.rms_norm_cast import (
+    from .triton.rms_norm_cast import (
         rms_norm_cast as _triton_rms_norm_cast_impl,
     )
 except ImportError:

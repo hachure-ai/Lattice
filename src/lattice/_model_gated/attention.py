@@ -12,11 +12,11 @@ import torch
 from torch import Tensor, nn
 from torch.nn import functional as F
 
-from lattice._model.attention import sdpa_with_flattened_batch
-from lattice._model.kv_cache import KVCacheEntry
-from lattice._model.norms import attach_qk_norm
-from lattice._model.rope import RotaryEmbedding
-from lattice._model.ssmax import create_ssmax_layer
+from .._model.attention import sdpa_with_flattened_batch
+from .._model.kv_cache import KVCacheEntry
+from .._model.norms import attach_qk_norm
+from .._model.rope import RotaryEmbedding
+from .._model.ssmax import create_ssmax_layer
 
 
 def gated_multi_head_attention_forward(

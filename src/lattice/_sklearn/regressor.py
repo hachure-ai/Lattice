@@ -21,8 +21,8 @@ from sklearn.utils.validation import check_is_fitted
 from .base import LatticeBaseEstimator
 from .sklearn_utils import validate_data
 
-from lattice import InferenceConfig
-from lattice._model.kv_cache import LatticeCache
+from .. import InferenceConfig
+from .._model.kv_cache import LatticeCache
 
 
 class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):

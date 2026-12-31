@@ -9,9 +9,9 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 from torch.utils.checkpoint import checkpoint
 
-from lattice._model.kv_cache import KVCache, KVCacheEntry
-from lattice._model.layers import MultiheadAttentionBlock
-from lattice._model.rope import RotaryEmbedding
+from .._model.kv_cache import KVCache, KVCacheEntry
+from .._model.layers import MultiheadAttentionBlock
+from .._model.rope import RotaryEmbedding
 
 from .attn_res import AttentionResidual, empty_block_residual
 

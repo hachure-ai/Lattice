@@ -5,9 +5,9 @@ from __future__ import annotations
 import numpy as np
 import torch
 
-from lattice._sklearn.lattice_preprocessing.ensemble import LatticeEncoder
-from lattice._sklearn.lattice_preprocessing.numerical import LatticeNumericView
-from lattice._sklearn.lattice_preprocessing.support_mean import support_mean
+from .._sklearn.lattice_preprocessing.ensemble import LatticeEncoder
+from .._sklearn.lattice_preprocessing.numerical import LatticeNumericView
+from .._sklearn.lattice_preprocessing.support_mean import support_mean
 
 from .many_class import NATIVE_CLASSES
 

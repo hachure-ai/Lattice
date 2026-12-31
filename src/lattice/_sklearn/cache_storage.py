@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import torch
 
-from lattice._model.kv_cache import KVCache, KVCacheEntry, LatticeCache
+from .._model.kv_cache import KVCache, KVCacheEntry, LatticeCache
 
 from .cache_residency import available_bytes, on_cuda
 

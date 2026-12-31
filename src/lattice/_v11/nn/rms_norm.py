@@ -5,8 +5,8 @@
 import torch
 from torch import Tensor
 
-from lattice._v11._kernels.rms_norm_cast import rms_norm_cast
-from lattice._v11.nn.rope import RotaryEmbedding
+from .._kernels.rms_norm_cast import rms_norm_cast
+from .rope import RotaryEmbedding
 
 
 class RMSNorm(torch.nn.RMSNorm):

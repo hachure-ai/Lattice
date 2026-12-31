@@ -22,8 +22,8 @@ from sklearn.preprocessing import LabelEncoder
 from .base import LatticeBaseEstimator
 from .sklearn_utils import validate_data
 
-from lattice import InferenceConfig
-from lattice._model.kv_cache import LatticeCache
+from .. import InferenceConfig
+from .._model.kv_cache import LatticeCache
 
 
 class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
