@@ -3,7 +3,7 @@
 Lattice is a pure-Python package. Installing it does not download model weights;
 checkpoints are fetched on first use, or supplied explicitly through `model_path`.
 
-For the 1.1 classifier and size-dependent defaults, install from source with
+For the 1.1 classifier, regressor and size-dependent defaults, install from source with
 `pip install git+https://github.com/hachure-ai/Lattice.git`. The 1.0.1 wheel
 uses the original defaults.
 

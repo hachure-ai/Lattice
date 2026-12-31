@@ -1,7 +1,7 @@
 # Checkpoints
 
 Both sizes use `cls.ckpt` for classification and `reg.ckpt` for regression.
-Classification defaults to 1.1. Regression defaults to 1.0 (revision `v1.0.1`) for quantiles and intervals.
+Both estimators default to 1.1. Both versions support [quantiles and intervals](../guide/regression.md#quantiles-and-prediction-intervals).
 ModelScope hosts the same 1.0 weights in one repository.
 
 ## Select a release
@@ -48,7 +48,7 @@ an explicit version checks that it matches the file.
 from lattice import LatticeClassifier, LatticeRegressor
 
 small_clf = LatticeClassifier(model_version="1.0", model_size="tiny")   # ~40 MB download
-full_reg = LatticeRegressor(model_size="default")  # ~150 MB download
+full_reg = LatticeRegressor(model_version="1.0", model_size="default")  # ~150 MB download
 ```
 
 ## Which 1.0 size should I use?

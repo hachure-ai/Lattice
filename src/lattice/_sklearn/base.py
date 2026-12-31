@@ -254,7 +254,7 @@ class LatticeBaseEstimator(BaseEstimator):
         version = self.model_version
         if self.model_path is None:
             if version == "auto":
-                version = "1.1" if self._classification else "1.0"
+                version = "1.1"
             model_path_ = _download_checkpoint(self._default_checkpoint_file, self.model_size, version)
         else:
             model_path_ = Path(self.model_path).expanduser()

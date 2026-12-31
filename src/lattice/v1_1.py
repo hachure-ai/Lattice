@@ -24,6 +24,7 @@ from sklearn.utils.validation import (
 from ._model.class_partition import group_bounds
 from ._sklearn.base import _download_checkpoint, _torch_load_checkpoint
 from ._sklearn.checkpoint import checkpoint_version, v11_size
+from ._sklearn.regression_inference import aggregate_quantiles
 from ._sklearn.sklearn_utils import validate_data
 from ._v11 import batching
 from ._v11.many_class import NATIVE_CLASSES
@@ -285,12 +286,10 @@ class _Estimator(BaseEstimator):
             )
             logits = aligned.mean(0)
             return logits if return_logits else logits.softmax(-1)
-        values = out.float().mul_(g.labels[:, None, None])
-        values.mul_(float(self.scaler_.scale_[0])).add_(float(self.scaler_.mean_[0]))
-        return values.mean((0, 2))
+        return aggregate_quantiles(out, g.labels, self.scaler_.scale_[0], self.scaler_.mean_[0])
 
     @torch.inference_mode()
-    def _predict(self, X, *, return_logits=False):
+    def _predict(self, X, *, return_logits=False, keys=None, alphas=None):
         check_is_fitted(self, "is_fitted_")
         if not hasattr(X, "shape"):
             X = np.asarray(X)
@@ -303,7 +302,9 @@ class _Estimator(BaseEstimator):
         else:
             self._stage_context()
         encoded = self.ensemble_.encoder.transform(X)
-        return batching.predict(self, encoded, return_logits=return_logits, cache=cache, chunk=chunk)
+        return batching.predict(
+            self, encoded, return_logits=return_logits, cache=cache, chunk=chunk, keys=keys, alphas=alphas
+        )
 
 
 class LatticeClassifier(ClassifierMixin, _Estimator):
@@ -322,10 +323,13 @@ class LatticeClassifier(ClassifierMixin, _Estimator):
 
 
 class LatticeRegressor(RegressorMixin, _Estimator):
-    """Lattice 1.1 mean regressor with optional local weights."""
+    """Lattice 1.1 distributional regressor with optional local weights."""
 
     _classification = False
 
-    def predict(self, X):
-        """Return one mean prediction per input row in the original units."""
-        return self._predict(X)
+    def predict(self, X, output_type="mean", alphas=None):
+        """Return the same target-scale statistics as the public LatticeRegressor."""
+        keys = [output_type] if isinstance(output_type, str) else list(output_type)
+        if not keys or not set(keys) <= {"mean", "median", "variance", "raw_quantiles", "quantiles"}:
+            raise ValueError("Invalid regression output_type")
+        return self._predict(X, keys=keys, alphas=alphas)
