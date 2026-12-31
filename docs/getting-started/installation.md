@@ -3,9 +3,8 @@
 Lattice is a pure-Python package. Installing it does not download model weights;
 checkpoints are fetched on first use, or supplied explicitly through `model_path`.
 
-For the 1.1 classifier and size-dependent defaults, install from source with
-`pip install git+https://github.com/hachure-ai/Lattice.git`. The 1.0.1 wheel
-uses the original defaults.
+Starting with `hachure-lattice` 1.1.0, both estimators download 1.1 weights
+by default. To keep the original weights, set `model_version="1.0"`.
 
 ## Requirements
 
@@ -26,7 +25,7 @@ is optional and only applies to Hopper-class GPUs; see
 The distribution is published as `hachure-lattice`; the import name stays `lattice`:
 
 ```bash
-pip install hachure-lattice
+pip install --upgrade "hachure-lattice>=1.1.0"
 ```
 
 !!! note "Why not `lattice`"
@@ -41,7 +40,7 @@ Every version tag publishes the wheel and sdist to PyPI and attaches the same fi
 the matching GitHub Release:
 
 ```bash
-pip install https://github.com/hachure-ai/Lattice/releases/download/v1.0.1/hachure_lattice-1.0.1-py3-none-any.whl
+pip install https://github.com/hachure-ai/Lattice/releases/download/v1.1.0/hachure_lattice-1.1.0-py3-none-any.whl
 ```
 
 ## Install from source

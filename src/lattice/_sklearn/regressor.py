@@ -118,8 +118,8 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
         ``hachure-ai/Lattice-tiny``. Ignored when ``model_path`` is given.
 
     model_version : {"auto", "1.0", "1.1"}, default="auto"
-        The default downloads 1.0 or detects the version of a local checkpoint.
-        Set "1.1" to download the 1.1 release for the selected size.
+        The default downloads 1.1 or detects the version of a local checkpoint.
+        Set "1.0" for the original regressor and its configurable preprocessing.
         An explicit version must match any supplied local checkpoint.
 
     device : Optional[str or torch.device], default=None
@@ -638,14 +638,10 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
     ) -> np.ndarray | dict[str, np.ndarray]:
         """Predict target values for test samples.
 
-        Applies the ensemble of LatticeModel models to make predictions, with each ensemble
-        member providing predictions that are then averaged. The method:
-
-        1. Transforms input data using the fitted encoders
-        2. Applies the ensemble generator to create multiple views
-        3. Forwards each view through the model
-        4. Averages predictions across ensemble members
-        5. Inverse transforms predictions to original scale
+        With Lattice preprocessing, both versions restore the target scale,
+        sort each member's quantiles and average the trimmed ensemble at
+        each level. All requested statistics share this grid. For a central
+        90% prediction interval, request ``"quantiles"`` with ``alphas=[0.05, 0.95]``.
 
         Parameters
         ----------
@@ -665,7 +661,8 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
             - If ``"median"``, returns the median over the predicted distribution.
             - If ``"quantiles"``, returns the quantiles of the predicted distribution.
               The parameter ``alphas`` determines which quantiles are returned.
-            - If ``"raw_quantiles"``, returns the raw quantiles (direct outputs of LatticeModel).
+            - If ``"raw_quantiles"``, returns the full ensemble quantile grid.
+            - If ``"variance"``, returns the sample variance across that grid.
             - If a list of str, returns multiple types of outputs as specified in the list.
 
         alphas : list of float or None, default=None
@@ -682,14 +679,14 @@ class LatticeRegressor(RegressorMixin, LatticeBaseEstimator):
             ``"median"``, or an array of shape ``(n_samples, n_quantiles)`` if
             ``output_type`` is ``"quantiles"`` or ``"raw_quantiles"``.
 
-            If ``output_type`` is a list of str, returns a dictionary with keys as
+            If several outputs are requested, returns a dictionary with keys as
             specified in the list and values as the corresponding predictions.
         """
         check_is_fitted(self)
         if self._v11 is not None:
-            if mask_nan_features or output_type != "mean" or alphas is not None:
-                raise ValueError("Lattice 1.1 supports mean prediction only, without feature masking.")
-            return self._v11.predict(X)
+            if mask_nan_features:
+                raise ValueError("Lattice 1.1 does not support mask_nan_features.")
+            return self._v11.predict(X, output_type=output_type, alphas=alphas)
         self._move_cache_to_device(for_inference=True)
         if isinstance(X, np.ndarray) and len(X.shape) == 1:
             # Reject 1D arrays to maintain sklearn compatibility

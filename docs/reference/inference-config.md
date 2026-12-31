@@ -135,5 +135,5 @@ init parameters on load.
         "COL_CONFIG": {"max_batch_cells": 500_000, "safety_factor": 0.6},
         "ROW_CONFIG": {"max_batch_cells": 500_000},
     }
-    clf = LatticeRegressor(batch_size="auto", inference_config=config)
+    clf = LatticeRegressor(model_version="1.0", batch_size="auto", inference_config=config)
     ```

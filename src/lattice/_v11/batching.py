@@ -2,11 +2,13 @@
 
 import gc
 
+import numpy as np
 import torch
 
 from .._model.kv_cache import KVCacheEntry
 from .._sklearn.adaptive_batching import estimate_memory
 from .._sklearn.cache_residency import available_bytes
+from .._sklearn.regression_inference import quantile_outputs
 from .cache import Cache
 
 MAX_ROWS = 49152
@@ -149,7 +151,7 @@ def build(owner, x, y):
     return combined
 
 
-def predict(owner, encoded, *, return_logits=False, cache=None, chunk=None):
+def predict(owner, encoded, *, return_logits=False, cache=None, chunk=None, keys=None, alphas=None):
     # Without KV, each query chunk would repeat all training-row computations.
     if chunk is None:
         chunk = len(encoded)
@@ -159,15 +161,25 @@ def predict(owner, encoded, *, return_logits=False, cache=None, chunk=None):
     i = 0
     while i < len(encoded):
         try:
-            out = owner._chunk(encoded[i : i + chunk], return_logits=return_logits, cache=cache)
+            block = encoded[i : i + chunk]
+            out = owner._chunk(block, return_logits=return_logits, cache=cache)
+            if keys is not None:
+                # Reduce each grid before retaining the next chunk on the device.
+                out = quantile_outputs(owner.model_, out, keys, alphas)
         except torch.cuda.OutOfMemoryError:
+            out = None
             if chunk == 1:
                 raise
             chunk //= 2
         else:
             output.append(out)
-            i += len(out)
+            i += len(block)
             continue
         gc.collect()
         torch.cuda.empty_cache()
+    if keys is not None:
+        results = output[0] if len(output) == 1 else {
+            key: np.concatenate([part[key] for part in output]) for key in keys
+        }
+        return results[keys[0]] if len(keys) == 1 else results
     return torch.cat(output).cpu().numpy()

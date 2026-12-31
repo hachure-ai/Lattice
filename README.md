@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://hachure-lattice.readthedocs.io/en/latest/">
-    <img src="docs/assets/lattice-banner.svg" width="100%" alt="Lattice — Tabular foundation models">
+    <img src="https://raw.githubusercontent.com/hachure-ai/Lattice/main/docs/assets/lattice-banner.svg" width="100%" alt="Lattice — Tabular foundation models">
   </a>
 </p>
 
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+  <strong>English</strong> · <a href="https://github.com/hachure-ai/Lattice/blob/main/README.zh-CN.md">简体中文</a>
 </p>
 
 <p align="center">
@@ -34,16 +34,16 @@ values. The pretrained weights stay fixed during prediction.
 | Your task | Start with | Output |
 | --- | --- | --- |
 | Classify rows | [`LatticeClassifier`](https://hachure-lattice.readthedocs.io/en/latest/guide/classification/) | Labels, probabilities and decision scores |
-| Predict a number | [`LatticeRegressor`](https://hachure-lattice.readthedocs.io/en/latest/guide/regression/) | Means, quantiles and prediction intervals (1.1 supports means only) |
+| Predict a number | [`LatticeRegressor`](https://hachure-lattice.readthedocs.io/en/latest/guide/regression/) | Means, quantiles and prediction intervals |
 | Predict several targets together | [Lattice-MT](https://github.com/hachure-ai/Lattice-MT) | Multiple classification and regression targets on the same table |
 
-> **Lattice 1.1** is the default for classification in this source tree. Small uses 8 members.
-> Tiny uses 4 by default and accepts `n_estimators=8`. Regression defaults to 1.0
-> for quantiles and intervals. [Choose a checkpoint](#checkpoints-for-lattice-10-and-11).
+> **Lattice 1.1** is the default for classification and regression in hachure-lattice 1.1.0. Small uses 8 members.
+> Tiny uses 4 by default and accepts `n_estimators=8`. Both sizes support quantiles and prediction intervals.
+> [Choose a checkpoint](#checkpoints-for-lattice-10-and-11).
 
 ## Quick start
 
-In the [interactive notebook](examples/quickstart.ipynb), classify wines by cultivar,
+In the [interactive notebook](https://github.com/hachure-ai/Lattice/blob/main/examples/quickstart.ipynb), classify wines by cultivar,
 then hide a measurement and check how often its prediction interval contains the true value.
 
 Install [`hachure-lattice`](https://pypi.org/project/hachure-lattice/) with Python 3.10+ and PyTorch 2.9+.
@@ -51,16 +51,8 @@ You can run these examples on CPU or CUDA, or [try a dataset in the browser](htt
 
 ### Installation
 
-For the 1.1 examples below, install from source. The PyPI 1.0.1 package predates these defaults.
-
 ```bash
-pip install git+https://github.com/hachure-ai/Lattice.git
-```
-
-To install the packaged release, run
-
-```bash
-pip install hachure-lattice
+pip install --upgrade "hachure-lattice>=1.1.0"
 ```
 
 <details>
@@ -126,9 +118,8 @@ of categorical columns before calling `fit`.
 
 ### Checkpoints for Lattice 1.0 and 1.1
 
-With no local path, classification uses 1.1 and regression uses 1.0.
-Set `model_version="1.0"` to reproduce the previous classifier or
-`model_version="1.1"` for mean-only regression. The 1.1 weights are available for [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
+With no local path, both estimators download 1.1. Set `model_version="1.0"`
+to use the previous checkpoints. The 1.1 weights are available for [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
 or [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1).
 
 ```python
@@ -139,8 +130,9 @@ tiny8 = LatticeClassifier(model_size="tiny", n_estimators=8)
 clf = LatticeClassifier(kv_cache=True)                       # Small, 8 members
 proba = clf.fit(X_train, y_class).predict_proba(X_test)
 
-reg = LatticeRegressor(model_version="1.1", model_size="tiny", kv_cache=True)
-values = reg.fit(X_train, y_numeric).predict(X_test)
+reg = LatticeRegressor(model_size="tiny", kv_cache=True).fit(X_train, y_numeric)
+out = reg.predict(X_test, output_type=["mean", "quantiles"], alphas=[0.05, 0.95])
+low, high = out["quantiles"].T
 ```
 
 For a local file, use e.g. `LatticeClassifier(model_path="default/cls.ckpt")`.
@@ -162,7 +154,14 @@ four members of the eight-member recipe by default. Both counts split evenly bet
 a signed cube root followed by standardization. For more than ten classes
 the classifier uses mixed-radix label embeddings and hierarchical prediction.
 This requires `kv_cache=False` and additional ICL passes per member.
-The 1.1 regressor supports mean prediction only. The 1.1 estimators use
+Both versions return means, medians, variance, requested quantiles and the
+full 999-point grid. The 5th and 95th percentiles above form a nominal 90%
+prediction interval. Check coverage on held-out rows before relying on it.
+The new 1.1 regressor follows the 1.0 aggregation rule. With eight members it
+drops the lowest and highest prediction at each quantile, so means can differ
+from earlier 1.1 builds. Four members use an untrimmed average.
+
+The 1.1 estimators use
 automatic batching and do not expose row embeddings. With the default
 `kv_cache=False`, prediction processes training and query rows together.
 Set `kv_cache=True` for repeated queries against a fitted context.
@@ -185,7 +184,7 @@ row because each benchmark has its own rating scale.
 | [TALENT](https://github.com/LAMDA-Tabular/TALENT) | 262 datasets | 2,028.9 | 1,919.0 |
 | [TabBench-Bio](https://tabbench-bio.eu/) | 44 prediction targets | 1,231 | 1,217 |
 
-[![Lattice overview with TabArena and TALENT performance plots and six predictive applications](docs/lattice-overview.png)](docs/lattice-overview.png)
+[![Lattice overview with TabArena and TALENT performance plots and six predictive applications](https://raw.githubusercontent.com/hachure-ai/Lattice/main/docs/lattice-overview.png)](https://raw.githubusercontent.com/hachure-ai/Lattice/main/docs/lattice-overview.png)
 
 *Figure 1 compares overall Elo with inference time on TabArena and with
 checkpoint size on TALENT (top), and shows six applications of the Predictive
@@ -220,7 +219,7 @@ lists the optional modules and their entry points.
 | [Explain](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#explain) | Permutation Shapley, partial dependence, ALE, interactions, counterfactuals, context influence |
 | [Context](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#context) | Fixed-size and class-balanced selection, nearest-neighbor retrieval, coresets, weighted context, rolling updates, imputation |
 | [Data](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#data) | Schema validation, streamed CSV/Parquet prediction, text and datetime encoders, drift reports |
-| [Adapt](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#adapt) | Self-training, episodic fine-tuning, distillation, [sampling prior correction](docs/guide/classification.md#imbalanced-classes), label-shift correction, monotone constraints |
+| [Adapt](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#adapt) | Self-training, episodic fine-tuning, distillation, [sampling prior correction](https://hachure-lattice.readthedocs.io/en/latest/guide/classification/#imbalanced-classes), label-shift correction, monotone constraints |
 | [Evaluate](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#evaluate) | Quantile and interval metrics, slice reports, paired bootstrap, backtests, feature selection, ranking, optimization, active learning |
 | [Ensemble](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#ensemble) | Fitted ensembles, member inspection, learned weights |
 

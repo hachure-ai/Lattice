@@ -31,12 +31,12 @@ Lattice uses labeled rows to classify new examples or predict numeric values. Wo
 
 ## Install and predict
 
-Install Lattice with Python 3.10+ and PyTorch 2.9+. Use the Source tab for the 1.1 classifier (Small 8 or Tiny 4 by default). Regression defaults to 1.0. [Compare versions](getting-started/checkpoints.md).
+Install Lattice with Python 3.10+ and PyTorch 2.9+. Version 1.1.0 includes the 1.1 classifier and regressor (Small 8 or Tiny 4 by default). [Compare versions](getting-started/checkpoints.md).
 
 === "PyPI"
 
     ```bash
-    pip install hachure-lattice
+    pip install --upgrade "hachure-lattice>=1.1.0"
     ```
 
 === "Source"

@@ -5,10 +5,13 @@
 
 from __future__ import annotations
 
+from functools import cached_property
+
 import torch
 from torch import Tensor
 from torch.nn import Identity, Linear
 
+from .._model.quantile_dist import QuantileToDistribution
 from .cache import Cache
 from .icl import ICLBlock
 from .many_class import NATIVE_CLASSES, hierarchical_logits
@@ -48,6 +51,11 @@ class Network(torch.nn.Module):
             attn_res_block_size=2,
             device=device,
         )
+
+    @cached_property
+    def quantile_dist(self):
+        """Use the 1.0 probability grid, including for previously saved networks."""
+        return QuantileToDistribution(num_quantiles=999)
 
     def forward(
         self,

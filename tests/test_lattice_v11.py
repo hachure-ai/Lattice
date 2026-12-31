@@ -323,8 +323,9 @@ def test_auto_checkpoint(classifier, tmp_path):
             logits = model.decision_function(x)
             np.testing.assert_allclose(1 / (1 + np.exp(-logits)), predict(model)[:, 1], atol=1e-6)
         else:
-            with pytest.raises(ValueError, match="mean"):
-                model.predict(x, output_type="quantiles")
+            assert model.predict(x, output_type="quantiles").shape == (len(x), 9)
+            with pytest.raises(ValueError, match="mask_nan_features"):
+                model.predict(x, mask_nan_features=True)
         np.testing.assert_array_equal(predict(pickle.loads(pickle.dumps(model))), predict(ref))
 
     custom = clone(model).set_params(random_state=17, batch_size="auto", use_amp=True, use_fa3=False)
@@ -538,6 +539,11 @@ def test_cpu_kv_matches_resident_cache(tmp_path, monkeypatch, classification, me
         return est.predict_proba(x) if classification else est.predict(x)
 
     expected = predict(ref)
+    if not classification:
+        levels = [0.05, 0.5, 0.95]
+        bounds = ref.predict(x, "quantiles", levels)
+        assert bounds.shape == (len(x), 3) and (np.diff(bounds, axis=1) >= 0).all()
+        np.testing.assert_array_equal(host.predict(x, "quantiles", levels), bounds)
     # Force bounded replay, even when each request has multiple query chunks.
     monkeypatch.setattr(batching, "available_bytes", lambda *args, **kwargs: 0)
     np.testing.assert_array_equal(predict(host), expected)
@@ -658,7 +664,8 @@ def test_projected_heads_match_separate_operations(heads, width, dtype):
 @pytest.mark.parametrize("cls, version, expected", [
     (lattice.LatticeClassifier, "auto", "1.1"),
     (lattice.LatticeClassifier, "1.0", "1.0"),
-    (lattice.LatticeRegressor, "auto", "1.0"),
+    (lattice.LatticeRegressor, "auto", "1.1"),
+    (lattice.LatticeRegressor, "1.0", "1.0"),
     (lattice.LatticeRegressor, "1.1", "1.1"),
 ])
 def test_download_selection(monkeypatch, cls, version, expected):
@@ -678,3 +685,53 @@ def test_small_requires_eight(cls, monkeypatch):
     assert model.n_estimators_ == model.support_[0].shape[0] == 8
     with pytest.raises(ValueError, match="n_estimators"):
         clone(model).set_params(n_estimators=4).fit(table(), np.arange(8) % 2)
+
+
+@pytest.mark.parametrize("members", [4, 8])
+@pytest.mark.parametrize("kv", [False, True])
+def test_regression_distribution(tmp_path, monkeypatch, members, kv):
+    from lattice._v11.model import Network
+    from lattice.prediction.conformal import ConformalRegressor
+    from lattice.prediction.distributions import predict_distribution
+
+    path = tmp_path / "reg.ckpt"
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(11)
+        net = Network(classification=False, size="tiny", device=torch.device("cpu"))
+    torch.save(net.state_dict(), path)
+    x = table()
+    y = 100 + np.arange(len(x)) * 7
+    reg = lattice.LatticeRegressor(
+        model_version="1.1", model_path=path, n_estimators=members, device="cpu", kv_cache=kv
+    ).fit(x, y)
+    query = x.iloc[:5]
+    levels = [0.95, 0.05, 0.5, 0.05]
+    keys = ["mean", "variance", "median", "quantiles", "raw_quantiles"]
+    if kv:
+        monkeypatch.setattr(batching, "query_chunk", lambda *args, **kwargs: 2)
+    # Independent reduction catches sign inversions, quantile crossing and incorrect trimming.
+    chunks = []
+    hook = reg.model_.register_forward_hook(lambda mod, args, out: chunks.append(out.numpy().copy()))
+    outputs = reg.predict(query, keys, levels)
+    hook.remove()
+    raw = np.concatenate(chunks, axis=1 if kv else 0)
+    signed = raw * reg._v11.ensemble_.labels.numpy()[:, None, None]
+    expected = np.sort(signed * y.std() + y.mean(), axis=-1)
+    if members == 8:
+        expected = np.sort(expected, axis=0)[1:-1]
+    np.testing.assert_allclose(outputs["raw_quantiles"], expected.mean(0), rtol=1e-6, atol=1e-5)
+    assert list(outputs) == keys
+    grid = outputs["raw_quantiles"]
+    assert grid.shape == (5, 999) and np.isfinite(grid).all()
+    assert (np.diff(grid, axis=1) >= 0).all()
+    np.testing.assert_allclose(outputs["mean"], grid.mean(1), rtol=1e-6)
+    np.testing.assert_allclose(outputs["variance"], grid.var(1, ddof=1), rtol=1e-5)
+    np.testing.assert_allclose(outputs["median"], grid[:, 499], atol=1e-4)
+    np.testing.assert_allclose(outputs["quantiles"], grid[:, [949, 49, 499, 49]], atol=1e-4)
+    np.testing.assert_array_equal(reg.predict(query), outputs["mean"])
+    np.testing.assert_array_equal(reg.predict(query, ["quantiles"], levels), outputs["quantiles"])
+    np.testing.assert_allclose(predict_distribution(reg, query).quantile(levels), outputs["quantiles"])
+    bounds = ConformalRegressor(reg, coverage=0.8).calibrate(x, y).predict_interval(query)
+    assert bounds.shape == (5, 2) and (bounds[:, 0] <= bounds[:, 1]).all()
+    with pytest.raises(ValueError, match="output_type"):
+        reg.predict(query, "unknown")

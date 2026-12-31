@@ -88,7 +88,7 @@ extreme entry cannot dominate a view:
 
 ```python
 clf = LatticeClassifier(model_version="1.0", outlier_threshold=4.0)   # classification default
-reg = LatticeRegressor(outlier_threshold=3.0)    # regression default
+reg = LatticeRegressor(model_version="1.0", outlier_threshold=3.0)    # regression default
 ```
 
 Raising the threshold preserves more of the raw tail, at the cost of stability.
