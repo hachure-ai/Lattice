@@ -37,7 +37,7 @@
 | 回归 | [`LatticeRegressor`](https://hachure-lattice.readthedocs.io/en/latest/guide/regression/) | 均值、分位数和预测区间 |
 | 联合预测多个目标 | [Lattice-MT](https://github.com/hachure-ai/Lattice-MT) | 同一张表上多个目标的预测结果，可同时包含分类和回归目标 |
 
-> **Lattice 1.1** 已成为当前源码的默认分类和回归模型。Small 使用 8 个成员，Tiny 默认使用 4 个，可设为 8 个。
+> **Lattice 1.1** 已成为hachure-lattice 1.1.0 的默认分类和回归模型。Small 使用 8 个成员，Tiny 默认使用 4 个，可设为 8 个。
 > 两种尺寸的回归模型都支持分位数和预测区间。[查看如何选择模型版本](#选择模型版本)。
 
 ## 快速上手
@@ -49,16 +49,10 @@
 ### 安装
 
 Lattice 需要 Python 3.10 及以上版本和 PyTorch 2.9 及以上版本，支持在 CPU 或 CUDA 设备上推理。
-运行下面的 1.1 示例请从源码安装。PyPI 上的 1.0.1 版本不包含这些新默认设置。
+从 PyPI 安装或升级 [`hachure-lattice`](https://pypi.org/project/hachure-lattice/)，在 Python 中用 `lattice` 导入。
 
 ```bash
-pip install git+https://github.com/hachure-ai/Lattice.git
-```
-
-安装已发布的版本时使用 PyPI 包名 [`hachure-lattice`](https://pypi.org/project/hachure-lattice/)，在 Python 中用 `lattice` 导入。
-
-```bash
-pip install hachure-lattice
+pip install --upgrade "hachure-lattice>=1.1.0"
 ```
 
 <details>
