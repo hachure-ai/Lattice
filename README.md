@@ -34,8 +34,12 @@ values. The pretrained weights stay fixed during prediction.
 | Your task | Start with | Output |
 | --- | --- | --- |
 | Classify rows | [`LatticeClassifier`](https://hachure-lattice.readthedocs.io/en/latest/guide/classification/) | Labels, probabilities and decision scores |
-| Predict a number | [`LatticeRegressor`](https://hachure-lattice.readthedocs.io/en/latest/guide/regression/) | Means, quantiles and prediction intervals |
+| Predict a number | [`LatticeRegressor`](https://hachure-lattice.readthedocs.io/en/latest/guide/regression/) | Means, quantiles and prediction intervals (1.1 supports means only) |
 | Predict several targets together | [Lattice-MT](https://github.com/hachure-ai/Lattice-MT) | Multiple classification and regression targets on the same table |
+
+> **Lattice 1.1** is the default for classification in this source tree. Small uses 8 members.
+> Tiny uses 4 by default and accepts `n_estimators=8`. Regression defaults to 1.0
+> for quantiles and intervals. [Choose a checkpoint](#checkpoints-for-lattice-10-and-11).
 
 ## Quick start
 
@@ -46,6 +50,14 @@ Install [`hachure-lattice`](https://pypi.org/project/hachure-lattice/) with Pyth
 You can run these examples on CPU or CUDA, or [try a dataset in the browser](https://huggingface.co/spaces/hachure-ai/lattice-tabular-prediction).
 
 ### Installation
+
+For the 1.1 examples below, install from source. The PyPI 1.0.1 package predates these defaults.
+
+```bash
+pip install git+https://github.com/hachure-ai/Lattice.git
+```
+
+To install the packaged release, run
 
 ```bash
 pip install hachure-lattice
@@ -114,15 +126,17 @@ of categorical columns before calling `fit`.
 
 ### Checkpoints for Lattice 1.0 and 1.1
 
-Install this checkout with `pip install -e .`. Without a local path, the
-estimators still download 1.0 by default. Set `model_version="1.1"` to
-download the task-specific weights for [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
+With no local path, classification uses 1.1 and regression uses 1.0.
+Set `model_version="1.0"` to reproduce the previous classifier or
+`model_version="1.1"` for mean-only regression. The 1.1 weights are available for [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
 or [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1).
 
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
 
-clf = LatticeClassifier(model_version="1.1", kv_cache=True)
+tiny = LatticeClassifier(model_size="tiny")                  # 4 members
+tiny8 = LatticeClassifier(model_size="tiny", n_estimators=8)
+clf = LatticeClassifier(kv_cache=True)                       # Small, 8 members
 proba = clf.fit(X_train, y_class).predict_proba(X_test)
 
 reg = LatticeRegressor(model_version="1.1", model_size="tiny", kv_cache=True)
@@ -141,9 +155,10 @@ can declare `lattice_version="1.1"` at the top level or inside `config`.
 If present, `model_size` (`"small"` or `"tiny"`) and `task` (`"classification"`
 or `"regression"`) must agree with the weights. The fitted 1.1 estimator
 reports the detected size in `model_size_` and the checkpoint configuration
-in `model_config_` (empty for raw weights). Fine-tuning and TabEBM require 1.0.
+in `model_config_` (empty for raw weights). Fine-tuning, TabEBM and individual member predictions require 1.0.
 
-Both 1.1 sizes use eight members, split evenly between standardization and
+After fitting, `n_estimators_` reports the selected count. Tiny uses the first
+four members of the eight-member recipe by default. Both counts split evenly between standardization and
 a signed cube root followed by standardization. For more than ten classes
 the classifier uses mixed-radix label embeddings and hierarchical prediction.
 This requires `kv_cache=False` and additional ICL passes per member.
@@ -160,7 +175,7 @@ with integer category codes, pass zero-based `categorical_indices`.
 ## Results
 
 The [paper](https://arxiv.org/abs/2612.02229) evaluates Lattice on TabArena, TALENT,
-TabBench-Bio and BeyondArena. The table reports overall Elo from
+TabBench-Bio and BeyondArena. The table reports overall Elo for Lattice 1.0 from
 [Table 1](https://arxiv.org/html/2612.02229v1#S4.T1). Compare the two models within each
 row because each benchmark has its own rating scale.
 
@@ -182,7 +197,7 @@ labeled context rows and query rows for the model to predict.
 
 ## Checkpoints
 
-The ModelScope folders contain the same files as revision `v1.0.1` on Hugging Face.
+The table lists **1.0** checkpoints. The ModelScope folders contain the same files as revision `v1.0.1` on Hugging Face.
 
 | Model | Parameters | `model_size` | Classification | Regression | ModelScope |
 | --- | ---: | --- | --- | --- | --- |
@@ -190,7 +205,7 @@ The ModelScope folders contain the same files as revision `v1.0.1` on Hugging Fa
 | [Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | ~10M | `"tiny"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/reg.ckpt) | [v1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-tiny) |
 
 Download `cls.ckpt` for classification or `reg.ckpt` for regression. For example, if you saved
-the default classifier in `v1-small/`, use `LatticeClassifier(model_path="v1-small/cls.ckpt")`.
+the 1.0 classifier in `v1-small/`, use `LatticeClassifier(model_path="v1-small/cls.ckpt")`.
 Each checkpoint includes its architecture details.
 
 ## Capabilities
@@ -210,6 +225,8 @@ lists the optional modules and their entry points.
 | [Ensemble](https://hachure-lattice.readthedocs.io/en/latest/guide/capabilities/#ensemble) | Fitted ensembles, member inspection, learned weights |
 
 ## Inference options
+
+The options below describe 1.0. Lattice 1.1 selects batches automatically and uses fixed preprocessing.
 
 | Option | Effect |
 | --- | --- |

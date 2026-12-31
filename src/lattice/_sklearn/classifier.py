@@ -36,8 +36,10 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
 
     Parameters
     ----------
-    n_estimators : int, default=8
-        Number of estimators for ensemble predictions.
+    n_estimators : int or None, default=None
+        None selects 4 for Lattice 1.1 Tiny and 8 otherwise. Lattice 1.1
+        accepts 8 for either size and 4 for Tiny. Lattice 1.0 accepts any
+        positive integer. See ``n_estimators_`` after fitting.
 
     ensemble_mode : {"global", "legacy"}, default="global"
         Generate permutation pairs globally before assigning preprocessing
@@ -137,7 +139,7 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         Path to a local checkpoint file. If omitted, ``cls.ckpt`` is downloaded
         from the Hugging Face Hub (``hachure-ai/Lattice``) on first use and
         cached locally. Local checkpoints select Lattice 1.0 or 1.1 at fit time.
-        Lattice 1.1 uses a fixed eight-member recipe and automatic batching.
+        Lattice 1.1 uses fixed preprocessing and automatic batching.
 
     model_size : {"default", "tiny"}, default="default"
         Released checkpoint repository to download when ``model_path`` is None.
@@ -145,8 +147,8 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
         ``hachure-ai/Lattice-tiny``. Ignored when ``model_path`` is given.
 
     model_version : {"auto", "1.0", "1.1"}, default="auto"
-        The default downloads 1.0 or detects the version of a local checkpoint.
-        Set "1.1" to download the 1.1 release for the selected size.
+        The default downloads 1.1 or detects the version of a local checkpoint.
+        Set "1.0" for the original classifier and its configurable preprocessing.
         An explicit version must match any supplied local checkpoint.
 
     device : Optional[str or torch.device], default=None
@@ -306,7 +308,7 @@ class LatticeClassifier(ClassifierMixin, LatticeBaseEstimator):
 
     def __init__(
         self,
-        n_estimators: int = 8,
+        n_estimators: int | None = None,
         norm_methods: Optional[str | List[str]] = None,
         feat_shuffle_method: str = "latin",
         class_shuffle_method: str = "shift",

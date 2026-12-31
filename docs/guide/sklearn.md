@@ -35,7 +35,7 @@ before the model — missing values are part of the accepted input.
 from sklearn.model_selection import GridSearchCV
 
 search = GridSearchCV(
-    LatticeClassifier(),
+    LatticeClassifier(model_version="1.0"),
     {"n_estimators": [4, 8], "batch_size": [4, 8]},
     scoring="accuracy",
     cv=3,

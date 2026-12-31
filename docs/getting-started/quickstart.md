@@ -4,6 +4,11 @@ Every example below runs on CPU with the released checkpoints. The first `fit`
 downloads a checkpoint (roughly 150 MB for the default model, 40 MB for
 `model_size="tiny"`); later runs reuse the local cache.
 
+Use the [source installation](installation.md) for these defaults.
+Classification downloads 1.1 Small (8 members). For Tiny, use
+`LatticeClassifier(model_size="tiny")` for 4 members or add `n_estimators=8`.
+Regression downloads 1.0 to support intervals. [Compare checkpoints](checkpoints.md).
+
 ## Classification
 
 ```python

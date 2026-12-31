@@ -106,7 +106,7 @@ class TabEBM:
             raise ValueError("Cannot standardize the training features.")
         z = (active - center) / scale
         rng = np.random.default_rng(random_state)
-        estimator = LatticeClassifier() if self.classifier is None else self.classifier
+        estimator = LatticeClassifier(model_version="1.0") if self.classifier is None else self.classifier
         samples = {}
         seed = int(rng.integers(2**31))
         with torch.random.fork_rng(devices=[]):

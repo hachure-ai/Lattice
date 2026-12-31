@@ -254,7 +254,7 @@ class LatticeBaseEstimator(BaseEstimator):
         version = self.model_version
         if self.model_path is None:
             if version == "auto":
-                version = "1.0"
+                version = "1.1" if self._classification else "1.0"
             model_path_ = _download_checkpoint(self._default_checkpoint_file, self.model_size, version)
         else:
             model_path_ = Path(self.model_path).expanduser()
@@ -307,7 +307,7 @@ class LatticeBaseEstimator(BaseEstimator):
         """Load once, then fit the 1.1 context or prepare the 1.0 inference path."""
         self._v11 = None
         # Release the previous fitted context before allocating the next network.
-        for attr in ("model_", "model_version_", "model_size_", "model_kv_cache_", "ensemble_generator_",
+        for attr in ("model_", "n_estimators_", "model_version_", "model_size_", "model_kv_cache_", "ensemble_generator_",
                      "X_encoder_", "y_encoder_", "y_scaler_", "model_config_", "model_impl_", "inference_config_"):
             self.__dict__.pop(attr, None)
         self._resolve_device()
@@ -322,9 +322,8 @@ class LatticeBaseEstimator(BaseEstimator):
         from .. import v1_1
 
         classification = self._classification
-        if (self.n_estimators != v1_1.MEMBERS or self.ensemble_mode != "global"
-                or not self._use_lattice_preprocessing()):
-            raise ValueError("Lattice 1.1 requires n_estimators=8 and its fixed preprocessing.")
+        if self.ensemble_mode != "global" or not self._use_lattice_preprocessing():
+            raise ValueError("Lattice 1.1 requires its fixed preprocessing.")
         if self.feat_shuffle_method != "latin" or self.outlier_threshold != (4.0 if classification else 3.0):
             raise ValueError("Lattice 1.1 uses fixed feature shuffling and outlier handling.")
         if classification and (self.class_shuffle_method != "shift" or not self.average_logits
@@ -347,6 +346,7 @@ class LatticeBaseEstimator(BaseEstimator):
         engine = estimator(
             model_path=self.model_path_,
             model_size=self.model_size_,
+            n_estimators=self.n_estimators,
             device=self.device_,
             kv_cache=bool(self.kv_cache),
             kv_cache_device=self.kv_cache_device,
@@ -354,6 +354,7 @@ class LatticeBaseEstimator(BaseEstimator):
             random_state=self.random_state_,
         )
         self._v11 = engine._fit(X, y, owner=self)
+        self.n_estimators_ = engine.n_estimators_
         if classification:
             self.classes_ = engine.classes_
             self.n_classes_ = len(engine.classes_)
@@ -426,8 +427,6 @@ class LatticeBaseEstimator(BaseEstimator):
     def _fit_lattice_ensemble(self, X, y, classification):
         from .lattice_preprocessing.ensemble import LatticeEncoder, LatticeEnsembleGenerator
 
-        if isinstance(self.n_estimators, bool) or not isinstance(self.n_estimators, (int, np.integer)) or self.n_estimators < 1:
-            raise ValueError("n_estimators must be a positive integer")
         if self.ensemble_mode != "global":
             raise ValueError("Lattice preprocessing requires ensemble_mode='global'")
         self.preprocessing_ = "lattice"
@@ -441,7 +440,7 @@ class LatticeBaseEstimator(BaseEstimator):
         )
         X = self.X_encoder_.fit_transform(X)
         self.ensemble_generator_ = LatticeEnsembleGenerator(
-            n_estimators=self.n_estimators, classification=classification,
+            n_estimators=self.n_estimators_, classification=classification,
             categorical_mask=self.X_encoder_.categorical_mask_,
             category_route=self.X_encoder_.category_route_, device=self.device_,
             random_state=self.random_state_, outlier_threshold=self.outlier_threshold,
@@ -452,6 +451,10 @@ class LatticeBaseEstimator(BaseEstimator):
         ).fit(X, y)
 
     def _fit_ensemble(self, X, y, classification):
+        members = 8 if self.n_estimators is None else self.n_estimators
+        if isinstance(members, bool) or not isinstance(members, (int, np.integer)) or members < 1:
+            raise ValueError("n_estimators must be a positive integer")
+        self.n_estimators_ = members
         if self.kv_cache_device not in ("auto", "cpu"):
             raise ValueError("kv_cache_device must be 'auto' or 'cpu'.")
         if self._use_lattice_preprocessing():
@@ -463,14 +466,12 @@ class LatticeBaseEstimator(BaseEstimator):
         methods = resolve_norm_methods(self.norm_methods)
         if self.ensemble_mode not in ("global", "legacy"):
             raise ValueError("ensemble_mode must be 'global' or 'legacy'.")
-        if isinstance(self.n_estimators, bool) or not isinstance(self.n_estimators, (int, np.integer)) or self.n_estimators < 1:
-            raise ValueError("n_estimators must be a positive integer.")
         self.X_encoder_ = TransformToNumerical(
             verbose=self.verbose, categorical_indices=getattr(self, "categorical_indices", None)
         )
         X = self.X_encoder_.fit_transform(X)
         options = dict(
-            classification=classification, n_estimators=self.n_estimators,
+            classification=classification, n_estimators=self.n_estimators_,
             feat_shuffle_method=self.feat_shuffle_method,
             outlier_threshold=self.outlier_threshold, random_state=self.random_state_,
             ensemble_mode=self.ensemble_mode,
@@ -1004,6 +1005,9 @@ class LatticeBaseEstimator(BaseEstimator):
         Reconstructs device-specific attributes and reloads the model.
         """
 
+        # Older fitted pickles kept the resolved count in the constructor parameter.
+        if "n_features_in_" in state and "n_estimators_" not in state:
+            state["n_estimators_"] = state.get("n_estimators", 8)
         if state.get("_v11") is not None:
             weights = state.pop("_model_state_dict", None)
             self.__dict__.update(state)
