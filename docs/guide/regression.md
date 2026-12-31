@@ -13,15 +13,16 @@ units. Like the classifier, `fit` only prepares the support set; no weights chan
 
 ## Constructor reference
 
-The table describes the default Lattice 1.0 weights. To use a local 1.1 file,
-pass `model_path="default/reg.ckpt"` or `model_path="tiny/reg.ckpt"`.
-The regressor detects the size from the weights and uses eight members with
-automatic batching on CPU or CUDA. Lattice 1.1 currently supports mean predictions
-only. Use 1.0 for the quantile and prediction interval examples below.
+Regression defaults to 1.0. Use it for the quantile and prediction interval
+examples below. With `model_version="1.1"`, Small uses eight members and Tiny
+uses four by default or eight with `n_estimators=8`. The 1.1 inference path
+averages the regression head's 999 outputs across quantiles and members.
+It returns only the mean and rejects requests for quantiles or intervals.
 
 | Parameter | Default | What it does |
 | --- | --- | --- |
-| `n_estimators` | `8` | number of ensemble members |
+| `model_version` | `"auto"` | detect local weights or download 1.0 |
+| `n_estimators` | `None` | 4 for 1.1 Tiny, 8 otherwise |
 | `norm_methods` | `None` | preprocessing branches; `None` selects the Lattice recipe |
 | `preprocessing` | `"auto"` | `"auto"`, `"lattice"` or `"legacy"` |
 | `ensemble_mode` | `"global"` | permutation pairs are drawn before branch assignment |

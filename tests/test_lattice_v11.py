@@ -82,8 +82,8 @@ def test_tiny_four_member_prefix(monkeypatch, k, seed):
     monkeypatch.setattr(cls, "_load_model", lambda self: None)
     x = pd.concat([table()] * 3, ignore_index=True)
     y = np.arange(len(x)) % (k or len(x))
-    full = cls(model_size="tiny", random_state=seed, device="cpu").fit(x, y)
-    half = clone(full).set_params(n_estimators=4).fit(x, y)
+    full = cls(model_size="tiny", n_estimators=8, random_state=seed, device="cpu").fit(x, y)
+    half = clone(full).set_params(n_estimators=None).fit(x, y)
     for a, b in zip(half.support_, full.support_, strict=True):
         torch.testing.assert_close(a, b[:4], rtol=0, atol=0, equal_nan=True)
     for name in ("indices", "signs", "mask", "labels"):
@@ -136,7 +136,7 @@ def test_original_recipe_is_preserved(monkeypatch, size, seed, k):
     n = max(2 * k, 15)
     x = np.arange(n * 3).reshape(n, 3)
     y = np.arange(n) % k
-    model = LatticeClassifier(model_size=size, random_state=seed, device="cpu").fit(x, y)
+    model = LatticeClassifier(model_size=size, n_estimators=8, random_state=seed, device="cpu").fit(x, y)
     original = Ensemble(True, [], seed, torch.device("cpu"))
     expected = original.fit_transform(x, y)
     assert len(model.support_) == 2
@@ -150,7 +150,7 @@ def test_multiclass_recipe_is_shared(monkeypatch, k):
     x = np.random.default_rng(19).normal(size=(2 * k, 5))
     y = np.arange(len(x)) % k
     small, tiny = [
-        LatticeClassifier(model_size=size, random_state=7, device="cpu").fit(x, y)
+        LatticeClassifier(model_size=size, n_estimators=8, random_state=7, device="cpu").fit(x, y)
         for size in ("small", "tiny")
     ]
     assert small.ensemble_.diversify and tiny.ensemble_.diversify
@@ -267,6 +267,7 @@ def test_offline_roundtrip(classifier, members, tmp_path):
 @pytest.mark.parametrize("classifier", [False, True])
 def test_auto_checkpoint(classifier, tmp_path):
     from lattice._v11.model import Network
+    from lattice.ensemble.ensemble_members import predict_ensemble_members
 
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(9)
@@ -292,12 +293,26 @@ def test_auto_checkpoint(classifier, tmp_path):
         with pytest.raises(ValueError, match="model_version"):
             public(model_path=path, model_version=version, device="cpu").fit(x, y)
     model = public(model_path=path, device="cpu")
+    assert not hasattr(model, "n_estimators_")
     assert clone(model).get_params() == model.get_params()
     for kv, file in [(False, path), (True, packed)]:
         ref = direct(model_path=path, model_size="tiny", device="cpu", kv_cache=kv).fit(x, y)
         model.set_params(model_path=file, kv_cache=kv)
         assert model.fit(x, y) is model
         assert model.model_version_ == "1.1" and model.model_size_ == "tiny"
+        assert model.n_estimators is None and model.n_estimators_ == ref.n_estimators_ == 4
+        full = clone(model).set_params(n_estimators=8).fit(x, y)
+        assert full.n_estimators_ == 8
+        with pytest.raises(NotImplementedError, match="1.0"):
+            predict_ensemble_members(model, x)
+        expected = predict(clone(ref).set_params(n_estimators=8).fit(x, y))
+        np.testing.assert_array_equal(predict(full), expected)
+        # Previously both layers serialized an explicit count and no fitted count.
+        full._v11.n_estimators = 8
+        del full.n_estimators_, full._v11.n_estimators_
+        restored = pickle.loads(pickle.dumps(full))
+        assert restored.n_estimators_ == restored._v11.n_estimators_ == 8
+        np.testing.assert_array_equal(predict(restored), expected)
         assert model.model_config_ == (config if file == packed else {})
         assert model.model_impl_ == "lattice_v1_1"
         assert model.random_state_ == 0
@@ -638,3 +653,28 @@ def test_projected_heads_match_separate_operations(heads, width, dtype):
                 assert (actual.data_ptr() == k.data_ptr()) == (not record)
                 if record:
                     assert actual.is_contiguous() and torch.equal(k, x)
+
+
+@pytest.mark.parametrize("cls, version, expected", [
+    (lattice.LatticeClassifier, "auto", "1.1"),
+    (lattice.LatticeClassifier, "1.0", "1.0"),
+    (lattice.LatticeRegressor, "auto", "1.0"),
+    (lattice.LatticeRegressor, "1.1", "1.1"),
+])
+def test_download_selection(monkeypatch, cls, version, expected):
+    def capture(filename, size, release):
+        assert size == "tiny" and release == expected
+        raise FileNotFoundError("offline probe")
+
+    monkeypatch.setattr("lattice._sklearn.base._download_checkpoint", capture)
+    with pytest.raises(FileNotFoundError, match="offline probe"):
+        cls(model_size="tiny", model_version=version)._load_model()
+
+
+@pytest.mark.parametrize("cls", [LatticeClassifier, LatticeRegressor])
+def test_small_requires_eight(cls, monkeypatch):
+    monkeypatch.setattr(cls, "_load_model", lambda self: None)
+    model = cls(device="cpu").fit(table(), np.arange(8) % 2)
+    assert model.n_estimators_ == model.support_[0].shape[0] == 8
+    with pytest.raises(ValueError, match="n_estimators"):
+        clone(model).set_params(n_estimators=4).fit(table(), np.arange(8) % 2)

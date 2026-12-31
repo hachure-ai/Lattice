@@ -1,4 +1,4 @@
-# Inference configuration
+# Inference configuration for Lattice 1.0
 
 `InferenceConfig` is the escape hatch below `batch_size` and `offload_mode`. It gives
 per-stage control over the three transformer blocks in the model:
@@ -20,17 +20,17 @@ per-stage control over the three transformer blocks in the model:
 from lattice import InferenceConfig, LatticeClassifier
 
 # 1. Let the estimator build it from its own arguments (default)
-clf = LatticeClassifier()
+clf = LatticeClassifier(model_version="1.0")
 
 # 2. Override a few keys; everything else keeps its default
-clf = LatticeClassifier(inference_config={
+clf = LatticeClassifier(model_version="1.0", inference_config={
     "COL_CONFIG": {"offload": "cpu", "max_batch_cells": 1_000_000},
 })
 
 # 3. Supply a complete configuration; estimator-level device/AMP/offload arguments are ignored
 config = InferenceConfig()
 config.COL_CONFIG.update({"offload": "disk", "disk_offload_dir": "/scratch/lattice"})
-clf = LatticeClassifier(inference_config=config)
+clf = LatticeClassifier(model_version="1.0", inference_config=config)
 ```
 
 The difference between forms 2 and 3 matters: with a dictionary, the estimator's
@@ -89,7 +89,7 @@ InferenceConfig(COL_CONFIG={"offlaod": "cpu"})
 ## Updating after construction
 
 ```python
-clf = LatticeClassifier()
+clf = LatticeClassifier(model_version="1.0")
 clf.inference_config_          # resolved configuration, available after fit
 clf.inference_config_.COL_CONFIG.update({"offload": "cpu"})
 ```
@@ -109,7 +109,7 @@ init parameters on load.
         "ROW_CONFIG": {"offload": "gpu"},
         "ICL_CONFIG": {"offload": "gpu"},
     }
-    clf = LatticeClassifier(inference_config=config)
+    clf = LatticeClassifier(model_version="1.0", inference_config=config)
     ```
 
 === "Spill to disk on a shared node"
@@ -125,7 +125,7 @@ init parameters on load.
             "disk_min_free_mb": 4096,
         }
     }
-    clf = LatticeClassifier(inference_config=config)
+    clf = LatticeClassifier(model_version="1.0", inference_config=config)
     ```
 
 === "Cap memory on a small GPU"

@@ -22,7 +22,7 @@ the peak allocation. That is why offloading and cell budgets target it first.
 ```python
 clf = LatticeClassifier()                 # CUDA when available, else CPU
 clf = LatticeClassifier(device="cpu")     # force CPU
-clf = LatticeClassifier(device="mps")     # Apple Silicon, must be explicit
+clf = LatticeClassifier(model_version="1.0", device="mps")     # Apple Silicon, must be explicit
 ```
 
 A fitted estimator can be moved without refitting:
@@ -110,7 +110,7 @@ itself at scale on Hopper GPUs. When `use_amp=False` is set explicitly and the t
 not small, FA3 is enabled as the fallback accelerator.
 
 ```python
-clf = LatticeClassifier(use_amp=False, use_fa3=False)   # maximum numerical fidelity
+clf = LatticeClassifier(model_version="1.0", use_amp=False, use_fa3=False)   # maximum numerical fidelity
 ```
 
 FA3 requires a Hopper GPU (sm90), CUDA 12.3 or newer, and a `flash_attn_interface`
@@ -126,8 +126,8 @@ decision regardless of what the constructor says.
 `offload_mode` controls where the column-embedding outputs live:
 
 ```python
-clf = LatticeClassifier(offload_mode="cpu")                       # host memory
-clf = LatticeClassifier(offload_mode="disk", disk_offload_dir="/scratch/lattice")
+clf = LatticeClassifier(model_version="1.0", offload_mode="cpu")                       # host memory
+clf = LatticeClassifier(model_version="1.0", offload_mode="disk", disk_offload_dir="/scratch/lattice")
 ```
 
 | Value | Meaning |
@@ -208,6 +208,7 @@ GPU and keep `n_jobs` modest.
     LatticeClassifier(
         device="cuda",
         batch_size="auto",
+        model_version="1.0",
         offload_mode="cpu",
         kv_cache="repr",
     )
