@@ -48,12 +48,13 @@ def build_batch(owner, rows, cols):
     return 1 << (max(1, limit).bit_length() - 1)
 
 
-def query_chunk(owner, rows, cols):
+def query_chunk(owner, rows, cols, *, reserve=0):
     members = owner.n_estimators
     if owner.device_.type == "cpu":
         return max(1, min(rows, MAX_ROWS // members, MAX_CELLS // (members * cols)))
     work, _, _ = memory(owner, cols)
-    # Already-resident KV has already been subtracted. Prefer splitting independent query rows.
+    # Discount storage that a host-backed request has yet to stage.
+    free = available_bytes(owner.device_, limit=MEM_LIMIT) - reserve
     return max(
         1,
         min(
@@ -61,9 +62,29 @@ def query_chunk(owner, rows, cols):
             MAX_ROWS // members,
             MAX_CELLS // (members * cols),
             2_000_000 // cols,
-            available_bytes(owner.device_, limit=MEM_LIMIT) // (2 * members * work),
+            free // (2 * members * work),
         ),
     )
+
+
+def stage_host_cache(owner, rows):
+    """Keep the usual query shape and overlap the first transfer with encoding."""
+    cache = owner.cache_
+    device = next(owner.model_.parameters()).device
+    size = cache.size()
+    free = available_bytes(device, limit=MEM_LIMIT)
+    cols = owner.ensemble_.indices.shape[1]
+    # Plan as if the full cache were already resident, as in the default path.
+    # If it cannot fit at all, leave room for column state and two ICL layers.
+    reserve = size if size < free else cache.streaming_bytes()
+    chunk = query_chunk(owner, rows, cols, reserve=reserve)
+    if chunk < rows and size <= free // 2:
+        try:
+            return cache.prefetch(device, reuse=True), chunk
+        except torch.cuda.OutOfMemoryError:
+            pass
+        torch.cuda.empty_cache()
+    return cache.prefetch(device, reuse=False), chunk
 
 
 def join(caches, batch, members):
@@ -91,12 +112,23 @@ def join(caches, batch, members):
 
 def _build(owner, x, y, batch):
     collected = []
+    host = None
+    offload = owner.device_.type == "cuda" and owner.kv_cache_device == "cpu"
     with owner._autocast():
         for i in range(0, owner.n_estimators, batch):
             s = slice(i, i + batch)
             c = Cache()
             owner.model_(x[s], y[s], owner.ensemble_.mask[s], cache=c)
-            collected.append(c)
+            if offload:
+                if host is None:
+                    host = c.allocate_host(owner.n_estimators)
+                host.copy_batch(i, c)
+                del c
+            else:
+                collected.append(c)
+    if host is not None:
+        torch.cuda.current_stream(owner.device_).synchronize()
+        return host.freeze()
     return join(collected, batch, owner.n_estimators)
 
 
@@ -117,18 +149,17 @@ def build(owner, x, y):
     return combined
 
 
-def predict(owner, encoded, *, return_logits=False):
+def predict(owner, encoded, *, return_logits=False, cache=None, chunk=None):
     # Without KV, each query chunk would repeat all training-row computations.
-    chunk = (
-        len(encoded)
-        if owner.cache_ is None
-        else query_chunk(owner, len(encoded), owner.ensemble_.indices.shape[1])
-    )
+    if chunk is None:
+        chunk = len(encoded)
+        if owner.cache_ is not None:
+            chunk = query_chunk(owner, len(encoded), owner.ensemble_.indices.shape[1])
     output = []
     i = 0
     while i < len(encoded):
         try:
-            out = owner._chunk(encoded[i : i + chunk], return_logits=return_logits)
+            out = owner._chunk(encoded[i : i + chunk], return_logits=return_logits, cache=cache)
         except torch.cuda.OutOfMemoryError:
             if chunk == 1:
                 raise

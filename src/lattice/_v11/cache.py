@@ -6,6 +6,7 @@
 from collections.abc import Mapping
 from enum import Enum
 from itertools import count
+from threading import local
 
 import torch
 
@@ -64,6 +65,10 @@ class Cache(Mapping):
     def size(self):
         return sum(t.numel() * t.element_size() for t in self._tensors())
 
+    def streaming_bytes(self):
+        layers = [entry for key, entry in self.items() if key.startswith("icl_block.layer")]
+        return self.size() - sum(entry.key.nbytes + entry.value.nbytes for entry in layers[2:])
+
     def _map(self, transform):
         other = type(self)()
         other._items = {key: transform(value) for key, value in self._items.items()}
@@ -90,6 +95,23 @@ class Cache(Mapping):
     def is_pinned(self):
         return all(t.is_pinned() for t in self._tensors())
 
+    def allocate_host(self, members):
+        """Allocate the final ensemble layout once, before copying any slice."""
+
+        def allocate(t):
+            shape = (members, *t.shape[1:])
+            return _host_tensor(shape, t.dtype)
+
+        return self._apply_tensor(allocate)
+
+    def copy_batch(self, start, source):
+        for dst, src in zip(self._tensors(), source._tensors(), strict=True):
+            dst.narrow(0, start, len(src)).copy_(src, non_blocking=True)
+
+    def prefetch(self, device, *, reuse):
+        """Stage one request, retaining the fitted cache on the host."""
+        return _StagedCache(self, device, reuse=reuse)
+
     def __getstate__(self):
         pinned = tuple(i for i, t in enumerate(self._tensors()) if t.is_pinned())
         return dict(_items=self._items, _mode=self._mode, _pinned_tensor_indices=pinned)
@@ -103,6 +125,93 @@ class Cache(Mapping):
 
             def restore(t):
                 i = next(indices)
-                return t.pin_memory() if i in pinned and t.is_cpu and not t.is_pinned() else t
+                if i in pinned and t.is_cpu and not t.is_pinned():
+                    return _host_tensor(t.shape, t.dtype, source=t)
+                return t
 
             self._items = self._apply_tensor(restore)._items
+
+
+def _host_tensor(shape, dtype, *, source=None):
+    """Keep pageable storage if the host cannot lock more memory."""
+    try:
+        if source is not None:
+            return source.pin_memory()
+        return torch.empty(shape, dtype=dtype, device="cpu", pin_memory=True)
+    except (MemoryError, torch.OutOfMemoryError):
+        pass
+    except RuntimeError as error:
+        failures = ("out of memory", "cannot allocate memory", "operation not permitted")
+        if not any(msg in str(error).lower() for msg in failures):
+            raise
+    return source if source is not None else torch.empty(shape, dtype=dtype, device="cpu")
+
+
+_streams = local()
+
+
+class _StagedCache:
+    """Request-local replay. Every layer consumes all members in their original order."""
+
+    is_recording = False
+    is_replaying = True
+
+    def __init__(self, host, device, *, reuse):
+        self._items = {}
+        self._ready = {}
+        self._compute = torch.cuda.current_stream(device)
+        streams = vars(_streams).setdefault("by_device", {})
+        if device not in streams:
+            streams[device] = torch.cuda.Stream(device=device)
+        self._transfer = streams[device]
+        self._layers = {}
+        with torch.cuda.stream(self._transfer):
+            for key, item in host.items():
+                if not reuse and key.startswith("icl_block.layer"):
+                    self._layers[key] = item
+                    continue
+                staged = item.to(device=device, non_blocking=True)
+                self._items[key] = staged
+                self._ready[key] = self._transfer.record_event()
+                if isinstance(staged, kv_cache.KVCacheEntry):
+                    staged.key.record_stream(self._compute)
+                    staged.value.record_stream(self._compute)
+                else:
+                    staged.record_stream(self._compute)
+        self._slots = [None, None]
+        self._keys = tuple(self._layers)
+        if self._keys:
+            self._enqueue(0)
+
+    def _enqueue(self, index):
+        key = self._keys[index]
+        source = self._layers[key]
+        slot = index % 2
+        with torch.cuda.stream(self._transfer):
+            target = self._slots[slot]
+            if target is None:
+                target = source.to(self._compute.device, non_blocking=True)
+                target.key.record_stream(self._compute)
+                target.value.record_stream(self._compute)
+                self._slots[slot] = target
+            else:
+                # The preceding layer has finished reading this slot on the compute stream.
+                self._transfer.wait_stream(self._compute)
+                target.key.copy_(source.key, non_blocking=True)
+                target.value.copy_(source.value, non_blocking=True)
+            self._ready[key] = self._transfer.record_event()
+
+    def __getitem__(self, key):
+        if key in self._layers:
+            index = self._keys.index(key)
+            if key not in self._ready:
+                # A smaller query chunk may restart replay after an allocation failure.
+                self._enqueue(index)
+            if index + 1 < len(self._keys):
+                self._enqueue(index + 1)
+            self._compute.wait_event(self._ready.pop(key))
+            return self._slots[index % 2]
+        ready = self._ready.pop(key, None)
+        if ready is not None:
+            self._compute.wait_event(ready)
+        return self._items[key]

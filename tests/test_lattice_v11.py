@@ -389,7 +389,8 @@ def test_uncached_prediction_preserves_query_shape(monkeypatch):
     class Probe:
         cache_ = None
 
-        def _chunk(self, block, *, return_logits=False):
+        def _chunk(self, block, *, return_logits=False, cache=None):
+            assert cache is None
             return torch.full((len(block),), len(block))
 
     monkeypatch.setattr(batching, "query_chunk", lambda *args: 2)
@@ -439,6 +440,125 @@ def test_serve_after_cpu_offload(tmp_path, kv):
     gpu = lattice.LatticeClassifier.load(saved)
     assert gpu.device_.type == "cuda"
     np.testing.assert_array_equal(gpu.predict_proba(x), expected)
+    if kv:
+        host = clone(public).set_params(kv_cache_device="cpu").fit(x, y)
+        host.save(saved, save_model_weights=True)
+        loaded = lattice.LatticeClassifier.load(saved, device="cuda")
+        np.testing.assert_array_equal(loaded.predict_proba(x), expected)
+        assert loaded._v11.cache_.device.type == "cpu"
+
+
+def test_invalid_cache_placement():
+    with pytest.raises(ValueError, match="kv_cache_device"):
+        LatticeClassifier(kv_cache_device="unknown").fit(table(), np.arange(8) % 2)
+
+
+def test_unavailable_pinned_memory(monkeypatch):
+    from lattice._v11.cache import Cache
+
+    source = Cache()
+    source._record("test", torch.arange(8).reshape(2, 4))
+    empty = torch.empty
+
+    def no_pin(*args, **kwargs):
+        if kwargs.get("pin_memory"):
+            raise torch.OutOfMemoryError("Pinned allocation failed")
+        return empty(*args, **kwargs)
+
+    monkeypatch.setattr(torch, "empty", no_pin)
+    cache = source.allocate_host(4)
+    cache.copy_batch(0, source)
+    cache.copy_batch(2, source)
+    assert cache.device.type == "cpu"
+    assert torch.equal(cache["test"], source["test"].repeat(2, 1))
+
+
+def test_prefetch_retries_with_layer_buffers(monkeypatch):
+    from types import SimpleNamespace
+
+    attempts = []
+
+    def prefetch(device, *, reuse):
+        attempts.append(reuse)
+        if reuse:
+            raise torch.cuda.OutOfMemoryError("No room for a full device copy")
+        return "streaming"
+
+    owner = SimpleNamespace(
+        cache_=SimpleNamespace(size=lambda: 1024, prefetch=prefetch),
+        model_=torch.nn.Linear(1, 1),
+        ensemble_=SimpleNamespace(indices=torch.empty(8, 1)),
+    )
+    monkeypatch.setattr(batching, "available_bytes", lambda *args, **kwargs: 4096)
+    monkeypatch.setattr(batching, "query_chunk", lambda *args, **kwargs: 3)
+    assert batching.stage_host_cache(owner, 8) == ("streaming", 3)
+    assert attempts == [True, False]
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="Requires CUDA transfers")
+@pytest.mark.parametrize("classification,members", [(True, 4), (False, 8)])
+def test_cpu_kv_matches_resident_cache(tmp_path, monkeypatch, classification, members):
+    from lattice._v11.model import Network
+
+    path = tmp_path / "tiny.pt"
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(13)
+        network = Network(classification=classification, size="tiny", device=torch.device("cpu"))
+        torch.save(network.state_dict(), path)
+    cls = LatticeClassifier if classification else LatticeRegressor
+    x = table()
+    y = np.arange(len(x)) % 3 if classification else np.arange(len(x), dtype=float)
+    # Exercise multiple writes into one host cache and several reads in each request.
+    monkeypatch.setattr(batching, "build_batch", lambda *args: 2)
+    monkeypatch.setattr(batching, "query_chunk", lambda *args, **kwargs: 3)
+    ref = cls(model_path=path, model_size="tiny", device="cuda", kv_cache=True, n_estimators=members)
+    ref.fit(x, y)
+    host = clone(ref).set_params(kv_cache_device="cpu").fit(x, y)
+    assert host.cache_.is_pinned()
+    for actual, expected in zip(host.cache_._tensors(), ref.cache_._tensors(), strict=True):
+        assert actual.device.type == "cpu"
+        assert torch.equal(actual, expected.cpu())
+
+    def predict(est):
+        return est.predict_proba(x) if classification else est.predict(x)
+
+    expected = predict(ref)
+    # Force bounded replay, even when each request has multiple query chunks.
+    monkeypatch.setattr(batching, "available_bytes", lambda *args, **kwargs: 0)
+    np.testing.assert_array_equal(predict(host), expected)
+    monkeypatch.setattr(batching, "available_bytes", lambda *args, **kwargs: 2**30)
+    host.set_inference_device("cpu")
+    restored = pickle.loads(pickle.dumps(host)).set_inference_device("cuda")
+    cache = restored.cache_
+    for _ in range(2):
+        stream = torch.cuda.Stream()
+        stream.wait_stream(torch.cuda.current_stream())
+        with torch.cuda.stream(stream):
+            np.testing.assert_array_equal(predict(restored), expected)
+        assert restored.cache_ is cache
+        assert cache.device.type == "cpu"
+    assert np.isfinite(predict(restored.set_inference_device("cpu"))).all()
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="Requires CUDA transfers")
+def test_host_kv_reuses_two_slots_across_replays():
+    from lattice._model.kv_cache import KVCacheEntry
+    from lattice._v11.cache import Cache
+
+    host = Cache()
+    for i in range(12):
+        t = torch.full((8, 128, 32), float(i), pin_memory=True)
+        host._record(f"icl_block.layer{i}", KVCacheEntry(t, t))
+    host.freeze()
+    staged = host.prefetch(torch.device("cuda", 0), reuse=False)
+    pointers, results = set(), []
+    for _ in range(2):
+        for key in host:
+            entry = staged[key]
+            pointers.add(entry.key.data_ptr())
+            results.append((entry.key + entry.value).mean())
+    assert len(pointers) == 2
+    assert torch.stack(results).tolist() == [2 * i for i in range(12)] * 2
 
 
 def test_shared_column_layout_and_ranks():

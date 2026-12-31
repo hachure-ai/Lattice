@@ -45,6 +45,7 @@ def _network(weights, *, classification, size, device):
 
 class _Estimator(BaseEstimator):
     n_estimators = MEMBERS
+    kv_cache_device = "auto"
 
     def __init__(
         self,
@@ -53,6 +54,7 @@ class _Estimator(BaseEstimator):
         model_size: str = "small",
         device: str | torch.device | None = None,
         kv_cache: bool = False,
+        kv_cache_device: str = "auto",
         categorical_indices: list[int] | None = None,
         random_state: int = 0,
         n_estimators: int = MEMBERS,
@@ -61,6 +63,7 @@ class _Estimator(BaseEstimator):
         self.model_size = model_size
         self.device = device
         self.kv_cache = kv_cache
+        self.kv_cache_device = kv_cache_device
         self.categorical_indices = categorical_indices
         self.random_state = random_state
         self.n_estimators = n_estimators
@@ -110,6 +113,8 @@ class _Estimator(BaseEstimator):
             self.n_estimators == MEMBERS or (self.model_size == "tiny" and self.n_estimators == 4)
         ):
             raise ValueError("n_estimators must be 8, or 4 for Tiny")
+        if self.kv_cache_device not in ("auto", "cpu"):
+            raise ValueError("kv_cache_device must be 'auto' or 'cpu'")
         if not isinstance(self.kv_cache, bool):
             raise TypeError("kv_cache must be a boolean")
         if (
@@ -193,7 +198,7 @@ class _Estimator(BaseEstimator):
 
     @torch.inference_mode()
     def set_inference_device(self, device):
-        """Offload context on CPU save. Defer GPU staging to the first prediction."""
+        """Move the network. A host cache stays on the CPU between predictions."""
         check_is_fitted(self, "is_fitted_")
         device = torch.device(device)
         if device.type not in {"cpu", "cuda"}:
@@ -225,8 +230,8 @@ class _Estimator(BaseEstimator):
         return engine
 
     def _stage_context(self):
-        # TabArena prepares weights before the timer. The table-dependent copy
-        # belongs to predict, once per reload, outside the query chunk loop.
+        # Stage the context inside predict, once for all query chunks. With
+        # explicit CPU residency, only this request owns the staged copy.
         device = next(self.model_.parameters()).device
         if self.cache_ is None:
             if self.support_[0].device != device:
@@ -243,14 +248,14 @@ class _Estimator(BaseEstimator):
                 lambda t: t.float() if t.dtype in reduced else t
             )
 
-    def _chunk(self, encoded, *, return_logits=False):
+    def _chunk(self, encoded, *, return_logits=False, cache=None):
         g = self.ensemble_
         x = g.transform(encoded)
         with self._autocast():
             if self.cache_ is not None:
                 dtype = torch.long if self._classification else torch.float32
                 y = x.new_empty((self.n_estimators, 0), dtype=dtype)
-                out = self.model_(x, y, g.mask, cache=self.cache_)
+                out = self.model_(x, y, g.mask, cache=self.cache_ if cache is None else cache)
             else:
                 context, y = self.support_[:2]
                 row_labels = self.support_[2] if len(self.support_) > 2 else None
@@ -286,9 +291,13 @@ class _Estimator(BaseEstimator):
         X = validate_data(self, X, reset=False, skip_check_array=True)
         if X.ndim != 2 or not len(X):
             raise ValueError("Expected a nonempty two-dimensional table")
+        cache = chunk = None
+        if self.cache_ is not None and self.kv_cache_device == "cpu" and self.device_.type == "cuda":
+            cache, chunk = batching.stage_host_cache(self, len(X))
+        else:
+            self._stage_context()
         encoded = self.ensemble_.encoder.transform(X)
-        self._stage_context()
-        return batching.predict(self, encoded, return_logits=return_logits)
+        return batching.predict(self, encoded, return_logits=return_logits, cache=cache, chunk=chunk)
 
 
 class LatticeClassifier(ClassifierMixin, _Estimator):

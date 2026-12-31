@@ -339,8 +339,8 @@ class LatticeBaseEstimator(BaseEstimator):
             or self.disk_offload_dir is not None
         ):
             raise ValueError("Lattice 1.1 requires automatic batching, precision and device placement.")
-        if self.kv_cache not in (False, True, "kv") or self.kv_cache_device != "auto":
-            raise ValueError("Lattice 1.1 supports kv_cache=False or True with automatic placement.")
+        if self.kv_cache not in (False, True, "kv") or self.kv_cache_device not in ("auto", "cpu"):
+            raise ValueError("Lattice 1.1 requires kv_cache=False or True and kv_cache_device='auto' or 'cpu'.")
         if classification and not self.support_many_classes and len(np.unique(y)) > v1_1.NATIVE_CLASSES:
             raise ValueError("Enable support_many_classes for more than 10 classes.")
         estimator = v1_1.LatticeClassifier if classification else v1_1.LatticeRegressor
@@ -349,6 +349,7 @@ class LatticeBaseEstimator(BaseEstimator):
             model_size=self.model_size_,
             device=self.device_,
             kv_cache=bool(self.kv_cache),
+            kv_cache_device=self.kv_cache_device,
             categorical_indices=self.categorical_indices,
             random_state=self.random_state_,
         )

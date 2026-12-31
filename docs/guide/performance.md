@@ -69,15 +69,24 @@ The cache is built during `fit`, keeps whatever dtype the forward pass produced
 A resident cache is roughly twice as fast as recomputation on small test sets; the
 tradeoff is memory proportional to support rows.
 
-`kv_cache_device` decides where it lives when `batch_size="auto"` on CUDA:
+For Lattice 1.0 on CUDA, `kv_cache_device` controls placement with `batch_size="auto"`.
 
 - `"auto"` (default) keeps KV on the GPU when it fits a quarter of the reclaimable
   memory, otherwise in pinned host memory staged per batch,
 - `"cpu"` always stages from host memory — slower on small tables, predictable on big
   ones.
 
+For Lattice 1.1, use `kv_cache_device="cpu"` to keep the fitted KV on the host.
+During CUDA fitting, each member batch writes directly into the final host
+cache. If pinned memory is available, each prediction prefetches layers on a
+separate CUDA stream. Two GPU buffers alternate between ICL layers so the
+ensemble keeps its original shape. For a query split into several chunks,
+prediction can reuse a temporary copy across chunks if it fits within half
+the available GPU budget. Each request releases its device copies on return.
+The default `"auto"` retains the existing device placement.
+
 ```python
-clf = LatticeClassifier(kv_cache=True, kv_cache_device="cpu", batch_size="auto")
+clf = LatticeClassifier(model_version="1.1", kv_cache=True, kv_cache_device="cpu")
 ```
 
 !!! tip "When not to cache"
