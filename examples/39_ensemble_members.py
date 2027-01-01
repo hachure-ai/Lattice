@@ -19,7 +19,7 @@ def main():
     X, y = load_wine(return_X_y=True)
     X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=42, stratify=y)
     model = LatticeClassifier(
-        model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
+        model_version="1.0", model_size="tiny", model_path=args.model_path, device="cpu", n_jobs=2,
         kv_cache=True,
     ).fit(X_train, y_train)
     # Per-view probabilities: averaging them is not predict_proba here, since

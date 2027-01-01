@@ -34,8 +34,11 @@
 | 任务 | 推荐接口 | 输出 |
 | --- | --- | --- |
 | 分类 | [`LatticeClassifier`](https://hachure-lattice.readthedocs.io/en/latest/guide/classification/) | 类别标签、类别概率和决策分数 |
-| 回归 | [`LatticeRegressor`](https://hachure-lattice.readthedocs.io/en/latest/guide/regression/) | 均值、分位数和预测区间（1.1 仅支持均值） |
+| 回归 | [`LatticeRegressor`](https://hachure-lattice.readthedocs.io/en/latest/guide/regression/) | 均值、分位数和预测区间 |
 | 联合预测多个目标 | [Lattice-MT](https://github.com/hachure-ai/Lattice-MT) | 同一张表上多个目标的预测结果，可同时包含分类和回归目标 |
+
+> **Lattice 1.1** 已成为hachure-lattice 1.1.0 的默认分类和回归模型。Small 使用 8 个成员，Tiny 默认使用 4 个，可设为 8 个。
+> 两种尺寸的回归模型都支持分位数和预测区间。[查看如何选择模型版本](#选择模型版本)。
 
 ## 快速上手
 
@@ -46,10 +49,10 @@
 ### 安装
 
 Lattice 需要 Python 3.10 及以上版本和 PyTorch 2.9 及以上版本，支持在 CPU 或 CUDA 设备上推理。
-安装时使用 PyPI 包名 [`hachure-lattice`](https://pypi.org/project/hachure-lattice/)，在 Python 中用 `lattice` 导入。
+从 PyPI 安装或升级 [`hachure-lattice`](https://pypi.org/project/hachure-lattice/)，在 Python 中用 `lattice` 导入。
 
 ```bash
-pip install hachure-lattice
+pip install --upgrade "hachure-lattice>=1.1.0"
 ```
 
 <details>
@@ -118,8 +121,8 @@ print(reg.predict(X_test[:3], output_type="quantiles", alphas=[0.1, 0.9]))
 
 ### 选择模型版本
 
-未指定本地权重时，Lattice 默认下载 **1.0**。如需使用 **1.1**，请按上面的步骤从源码安装，
-然后设置 `model_version="1.1"`。模型会根据任务下载 [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
+未指定本地权重时，分类和回归都默认下载 **1.1**。如需使用旧版权重，请设置 `model_version="1.0"`。
+1.1 提供 [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
 或 [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1) 的分类或回归权重。
 
 以下示例假设你已经准备好训练特征 `X_train`、测试特征 `X_test`，以及对应的分类标签 `y_class` 和回归目标 `y_numeric`。
@@ -127,11 +130,14 @@ print(reg.predict(X_test[:3], output_type="quantiles", alphas=[0.1, 0.9]))
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
 
-clf = LatticeClassifier(model_version="1.1", kv_cache=True)
+tiny = LatticeClassifier(model_size="tiny")                  # 默认 4 个成员
+tiny8 = LatticeClassifier(model_size="tiny", n_estimators=8)
+clf = LatticeClassifier(kv_cache=True)                       # Small，8 个成员
 proba = clf.fit(X_train, y_class).predict_proba(X_test)
 
-reg = LatticeRegressor(model_version="1.1", model_size="tiny", kv_cache=True)
-values = reg.fit(X_train, y_numeric).predict(X_test)
+reg = LatticeRegressor(model_size="tiny", kv_cache=True).fit(X_train, y_numeric)
+out = reg.predict(X_test, output_type=["mean", "quantiles"], alphas=[0.05, 0.95])
+low, high = out["quantiles"].T
 ```
 
 如果已有本地权重，可以直接使用 `LatticeClassifier(model_path="default/cls.ckpt")`。
@@ -140,9 +146,11 @@ values = reg.fit(X_train, y_numeric).predict(X_test)
 
 **Lattice 1.1 的功能与限制**
 
-- **回归仅支持预测均值**。如需分位数或预测区间，请使用 1.0。微调和 TabEBM 也需要 1.0。
+- **回归支持均值、中位数、方差、指定分位数和全部 999 个分位点**。上例用第 5 和第 95 百分位数作为 90% 预测区间的上下界。实际覆盖率需要在留出数据上验证。
+- **回归的集成方式与 1.0 一致**。使用 8 个成员时，每个分位点分别去掉最高值和最低值，再取平均，因此均值可能与早期 1.1 有差异。使用 4 个成员时直接取平均。
+- 微调、TabEBM 和查看单个成员的预测需要 1.0。
 - **分类任务超过 10 类时**，请保持 `kv_cache=False`。此时模型使用混合进制标签嵌入和分层预测，每个集成成员都需要额外执行多次上下文推理。
-- **Small 和 Tiny 都固定使用 8 个集成成员**。4 个成员直接对特征做标准化，另外 4 个先取保留符号的立方根，再做标准化。模型自动分批推理，不提供行嵌入。
+- **Small 使用 8 个成员，Tiny 默认取前 4 个，也支持全部 8 个**。拟合后可通过 `n_estimators_` 查看实际成员数。一半成员直接对特征做标准化，另一半先取保留符号的立方根，再做标准化。模型自动分批推理，不提供行嵌入。
 - **多次使用同一组训练样本进行预测时**，回归和不超过 10 类的分类任务可以设置 `kv_cache=True` 复用上下文。默认的 `kv_cache=False` 会在每次预测时一起处理训练样本和待预测样本。两种模式的数值结果可能略有差异。
 
 <details>
@@ -164,7 +172,7 @@ values = reg.fit(X_train, y_numeric).predict(X_test)
 ## 评测结果
 
 [论文](https://arxiv.org/abs/2612.02229)在 TabArena、TALENT、TabBench-Bio 和 BeyondArena 上评测了 Lattice。
-下表列出[论文表 1](https://arxiv.org/html/2612.02229v1#S4.T1) 中三个基准的综合 Elo 评分。
+下表列出[论文表 1](https://arxiv.org/html/2612.02229v1#S4.T1) 中 Lattice 1.0 在三个基准上的综合 Elo 评分。
 各基准的评分尺度不同，请在同一行内比较两个模型。
 
 | 基准 | 评测范围 | Lattice（约 3,800 万参数） | Lattice-tiny（约 1,000 万参数） |
@@ -190,7 +198,7 @@ values = reg.fit(X_train, y_numeric).predict(X_test)
 | [Lattice](https://huggingface.co/hachure-ai/Lattice) | 约 3,800 万 | `"default"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/reg.ckpt) | [v1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-small) |
 | [Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | 约 1,000 万 | `"tiny"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/reg.ckpt) | [v1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-tiny) |
 
-分类任务下载 `cls.ckpt`，回归任务下载 `reg.ckpt`。例如，将默认分类模型保存到 `v1-small/` 目录后，
+分类任务下载 `cls.ckpt`，回归任务下载 `reg.ckpt`。例如，将 1.0 分类模型保存到 `v1-small/` 目录后，
 即可用 `LatticeClassifier(model_path="v1-small/cls.ckpt")` 加载。每个 1.0 权重文件都包含模型架构信息。
 
 ## 扩展功能
@@ -210,7 +218,7 @@ values = reg.fit(X_train, y_numeric).predict(X_test)
 
 ## 推理选项
 
-下表以默认的 Lattice 1.0 为例。1.1 固定使用 8 个集成成员，自动管理批大小和缓存位置。
+下表以 Lattice 1.0 为例。1.1 使用固定的预处理方案，自动管理批大小。
 
 | 选项 | 作用 |
 | --- | --- |

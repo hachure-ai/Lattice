@@ -1,4 +1,6 @@
-# Ensembles and transforms
+# Ensembles and transforms for Lattice 1.0
+
+Lattice 1.1 uses [fixed recipes](../getting-started/checkpoints.md) with automatic batching.
 
 A single in-context forward pass is sensitive to how a table is presented: column
 order, column scale and class ordering all change the answer. Lattice averages over
@@ -20,8 +22,8 @@ the model's device, and caps each view at 500 features so that wide tables stay
 tractable.
 
 ```python
-clf = LatticeClassifier()                        # Lattice recipe
-clf = LatticeClassifier(norm_methods=["none"])   # legacy recipe, single branch
+clf = LatticeClassifier(model_version="1.0")                        # Lattice recipe
+clf = LatticeClassifier(model_version="1.0", norm_methods=["none"])   # legacy recipe, single branch
 ```
 
 !!! note "Some features are recipe-specific"
@@ -85,8 +87,8 @@ averaging. A member's class axis is never silently misaligned with `classes_`.
 extreme entry cannot dominate a view:
 
 ```python
-clf = LatticeClassifier(outlier_threshold=4.0)   # classification default
-reg = LatticeRegressor(outlier_threshold=3.0)    # regression default
+clf = LatticeClassifier(model_version="1.0", outlier_threshold=4.0)   # classification default
+reg = LatticeRegressor(model_version="1.0", outlier_threshold=3.0)    # regression default
 ```
 
 Raising the threshold preserves more of the raw tail, at the cost of stability.
@@ -112,7 +114,7 @@ Small feature counts and few classes bound how many distinct views can be built,
 the Lattice recipe's 500-feature cap bounds how large each view gets.
 
 ```python
-clf = LatticeClassifier(n_estimators=8)
+clf = LatticeClassifier(model_version="1.0", n_estimators=8)
 clf.fit(X_train, y_train)
 print(len(clf.ensemble_generator_.feature_shuffles_))   # branches actually built
 print(len(clf.model_kv_cache_ or {}))                   # cache entries, if enabled
@@ -126,7 +128,7 @@ measurements demand it.
 
 | Situation | Suggestion |
 | --- | --- |
-| Default tabular dataset | `LatticeClassifier()` with no arguments |
+| Default tabular dataset | `LatticeClassifier(model_version="1.0")` with default 1.0 settings |
 | Heavy-tailed numeric features | keep `"robust"` in the branch list |
 | Many constant or near-constant columns | lowering `n_estimators` rarely hurts |
 | Reproducing an earlier result | pin `preprocessing="legacy"` and `ensemble_mode="legacy"` |

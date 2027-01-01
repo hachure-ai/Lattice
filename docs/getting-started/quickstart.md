@@ -4,6 +4,11 @@ Every example below runs on CPU with the released checkpoints. The first `fit`
 downloads a checkpoint (roughly 150 MB for the default model, 40 MB for
 `model_size="tiny"`); later runs reuse the local cache.
 
+These defaults apply to [hachure-lattice 1.1.0](installation.md).
+Classification and regression download 1.1 Small (8 members). For Tiny, use
+`LatticeClassifier(model_size="tiny")` for 4 members or add `n_estimators=8`.
+Set `model_version="1.0"` to load an earlier checkpoint. [Compare checkpoints](checkpoints.md).
+
 ## Classification
 
 ```python
@@ -53,9 +58,9 @@ print(f"R2={r2_score(y_test, pred):.3f}")
 print(f"80% interval width: {np.mean(high - low):.1f}")
 ```
 
-The regressor predicts a distribution, not just a point: `output_type` selects
+Both versions support the same prediction outputs. Use `output_type` to select
 `"mean"`, `"median"`, `"quantiles"`, `"raw_quantiles"` or `"variance"`, and
-`alphas` chooses the quantile levels. See
+`alphas` to choose the quantile levels. See
 [Regression](../guide/regression.md#quantiles-and-prediction-intervals).
 
 ## DataFrames, categories and missing values
@@ -109,8 +114,8 @@ for batch in np.array_split(X_test, 4):
     print(reg.predict(batch).shape)
 ```
 
-The cache stores float16 tensors when AMP is active and float32 otherwise. Choose
-`kv_cache="repr"` when memory is tighter than speed. See
+The cache stores float16 tensors when AMP is active and float32 otherwise. Use
+`kv_cache_device="cpu"` to keep the 1.1 cache on the host. The `"repr"` cache requires 1.0. See
 [Inference performance](../guide/performance.md#kv-cache).
 
 ## Save, ship, reload

@@ -15,15 +15,17 @@ the in-context forward pass at prediction time.
 
 ## Constructor reference
 
-The table describes the default Lattice 1.0 weights. To use a local 1.1 file,
-pass `model_path="default/cls.ckpt"` or `model_path="tiny/cls.ckpt"`.
-The classifier detects the size from the weights and uses eight members with
-automatic batching on CPU or CUDA. For more than ten classes, keep `kv_cache=False`.
-After fitting, inspect `model_version_` and `random_state_` for the resolved values.
+Classification defaults to 1.1. Small uses eight members. Tiny uses four by
+default or eight with `n_estimators=8`. Keep `kv_cache=False` above ten classes.
+The 1.1 classifier uses fixed preprocessing and automatic batching. Select
+`model_version="1.0"` for the configurable transforms, representation cache,
+offloading and inference configuration in the table below. After fitting,
+inspect `model_version_`, `n_estimators_` and `random_state_`.
 
 | Parameter | Default | What it does |
 | --- | --- | --- |
-| `n_estimators` | `8` | number of ensemble members |
+| `model_version` | `"auto"` | detect local weights or download 1.1 |
+| `n_estimators` | `None` | 4 for 1.1 Tiny, 8 otherwise |
 | `norm_methods` | `None` | preprocessing branches; `None` selects the Lattice recipe |
 | `preprocessing` | `"auto"` | `"auto"`, `"lattice"` or `"legacy"` |
 | `ensemble_mode` | `"global"` | `"global"` draws permutation pairs before assigning branches |
@@ -78,13 +80,18 @@ scores = clf.decision_function(X_test)
 ```
 
 With `average_logits=True` these are the ensemble-averaged logits before the softmax.
-With `average_logits=False` they are log-probabilities. Both are useful as inputs to
+In 1.0 with `average_logits=False` they are log-probabilities. Both are useful as inputs to
 attribution methods such as Shapley values.
 
 ## Ensemble design
 
-The ensemble is what turns a single in-context forward pass into a stable predictor.
-Three axes are combined:
+Lattice 1.1 alternates standardization with a signed cube root followed by
+standardization. The four-member Tiny recipe takes the first four views of
+the eight-member recipe.
+
+### Configurable views in 1.0
+
+With `model_version="1.0"`, you can vary three aspects of the ensemble:
 
 - **Normalization branch** — `norm_methods` selects transformations such as
   `"none"`, `"power"`, `"quantile"`, `"robust"`, `"asinh"`, or `<method>_svd`.
