@@ -5,14 +5,26 @@ from __future__ import annotations
 import numpy as np
 import torch
 
+from lattice._sklearn.cache_residency import available_bytes
 from lattice._sklearn.lattice_preprocessing.ensemble import LatticeEncoder
 from lattice._sklearn.lattice_preprocessing.numerical import LatticeNumericView
 from lattice._sklearn.lattice_preprocessing.support_mean import support_mean
 
+from .batching import MEM_LIMIT
 from .many_class import NATIVE_CLASSES
 
 MEMBERS = 8
 CLASSIFICATION_LIMIT = 500
+
+
+def _available_workspace(device):
+    # The driver reports device-wide free memory, even when the PyTorch
+    # allocator has a lower per-process ceiling.
+    if device.index is None:
+        device = torch.device("cuda", torch.cuda.current_device())
+    total = torch.cuda.get_device_properties(device).total_memory
+    limit = int(total * torch.cuda.get_per_process_memory_fraction(device))
+    return available_bytes(device, limit=min(limit, MEM_LIMIT))
 
 
 def _prefer_selected(rows, width, members, free_bytes):
@@ -229,7 +241,7 @@ class Ensemble:
             and len(self.encoder.category_route_) > CLASSIFICATION_LIMIT
             and _prefer_selected(
                 rows, len(self.encoder.category_route_), members,
-                torch.cuda.mem_get_info(self.device)[0],
+                _available_workspace(self.device),
             )
         )
 
@@ -256,10 +268,11 @@ class Ensemble:
         encoded = self.encode(X)
         if wide:
             kept = _retained(encoded, route)
-            if len(kept) > CLASSIFICATION_LIMIT:
-                targets = self._members(encoded, y, kept, n_estimators)
-                self._wide_plan(kept, len(X))
-                return self._wide_transform(encoded, fit=True), targets
+            # Even when every retained column fits in a member, the original
+            # table may contain thousands of constant or all-missing columns.
+            targets = self._members(encoded, y, kept, n_estimators)
+            self._wide_plan(kept, len(X))
+            return self._wide_transform(encoded, fit=True), targets
 
         self.wide_blocks = None
         x = torch.as_tensor(encoded, device=self.device, dtype=torch.float64)
@@ -282,9 +295,12 @@ class Ensemble:
     def _wide_plan(self, kept, rows):
         """Map selected numeric columns to member slots, separately for each view."""
         self.views, self.fill = [], []
+        if not len(kept):
+            # _plan uses one synthetic feature when no training column survives.
+            return
         cols = self.indices.cpu().numpy()
         categorical = self.mask.cpu().numpy()
-        free = torch.cuda.mem_get_info(self.device)[0] if self.device.type == "cuda" else 1 << 32
+        free = _available_workspace(self.device) if self.device.type == "cuda" else 1 << 32
         width = _block_width(rows, free)
         for parity in (0, 1):
             used = np.unique(cols[parity::2][~categorical[parity::2]])
@@ -318,6 +334,8 @@ class Ensemble:
             dtype=torch.float32,
             device=self.device,
         )
+        if not self.positions:
+            return out.zero_()
         for i, (cube, columns, slots) in enumerate(self.wide_blocks):
             x = torch.as_tensor(
                 _gather_columns(encoded, columns),
