@@ -12,6 +12,19 @@ from lattice._sklearn.lattice_preprocessing.support_mean import support_mean
 from .many_class import NATIVE_CLASSES
 
 MEMBERS = 8
+CLASSIFICATION_LIMIT = 500
+
+
+def _retained(encoded, route):
+    """Reproduce LatticeNumericView.fit before allocating any device views."""
+    different = np.zeros(encoded.shape[1], dtype=bool)
+    observed = different.copy()
+    for start in range(0, len(encoded), 512):
+        block = encoded[start : start + 512]
+        different |= (block != encoded[:1]).any(axis=0)
+        observed |= (~np.isnan(block)).any(axis=0)
+    keep = different & observed
+    return np.concatenate((np.flatnonzero(keep & ~route), np.flatnonzero(keep & route)))
 
 
 def _cbrt(x):
@@ -141,7 +154,7 @@ class Ensemble:
         generator = torch.Generator(device=device).manual_seed(self.seed)
 
         k = len(np.unique(y)) if self.classification else 0
-        limit = 500 if self.classification else 1000
+        limit = CLASSIFICATION_LIMIT if self.classification else 1000
         if self.diversify and k <= NATIVE_CLASSES:
             self._codes(features, generator)
             cols, signs = self._paired_features(numeric, limit)
@@ -168,20 +181,8 @@ class Ensemble:
             signs.numpy()[:, None] * y, device=self.device, dtype=torch.float32
         )
 
-    def fit_transform(self, X, y, *, n_estimators=MEMBERS):
-        encoded = self.encoder.fit_transform(X)
-        x = torch.as_tensor(encoded, device=self.device, dtype=torch.float64)
+    def _members(self, encoded, y, kept, n_estimators):
         route = self.encoder.category_route_
-        self.views = [
-            _View(self.device, self.classification).fit(block)
-            for block in (x[:, ~route], _cbrt(x[:, ~route]), x[:, route])
-        ]
-        kept = np.concatenate(
-            [
-                np.flatnonzero(~route)[self.views[0].keep_],
-                np.flatnonzero(route)[self.views[2].keep_],
-            ]
-        )
         self.positions = {col: i for i, col in enumerate(kept)}
         mask = route[kept] if len(kept) else np.array([False])
         targets = self._plan(
@@ -196,12 +197,131 @@ class Ensemble:
                 *meta, table = self.lookup
                 self.lookup = (*meta, table[:n_estimators])
             targets = targets[:n_estimators]
+        return targets
+
+    def _use_wide(self):
+        return (
+            self.classification
+            and self.device.type == "cuda"
+            and len(self.encoder.category_route_) > CLASSIFICATION_LIMIT
+        )
+
+    def encode(self, X):
+        # Dense numeric arrays already have the fitted column order. Cast only
+        # selected blocks, including when predicting a large query in chunks.
+        if (
+            getattr(self, "wide_blocks", None) is not None
+            and self.encoder.ordinal_ is None
+            and type(X) is np.ndarray
+            and X.dtype in (np.float32, np.float64)
+            and X.ndim == 2
+            and min(X.strides) >= 0
+            and X.shape[1] == self.encoder.n_features_in_
+        ):
+            return X
+        return self.encoder.transform(X)
+
+    def fit_transform(self, X, y, *, n_estimators=MEMBERS):
+        self.encoder.fit(X)
+        route = self.encoder.category_route_
+        wide = self._use_wide() and len(X) > 1
+        self.wide_blocks = [] if wide else None
+        encoded = self.encode(X)
+        if wide:
+            kept = _retained(encoded, route)
+            if len(kept) > CLASSIFICATION_LIMIT:
+                targets = self._members(encoded, y, kept, n_estimators)
+                self._wide_plan(kept, len(X))
+                return self._wide_transform(encoded, fit=True), targets
+
+        self.wide_blocks = None
+        x = torch.as_tensor(encoded, device=self.device, dtype=torch.float64)
+        self.views = [
+            _View(self.device, self.classification).fit(block)
+            for block in (x[:, ~route], _cbrt(x[:, ~route]), x[:, route])
+        ]
+        kept = np.concatenate(
+            [
+                np.flatnonzero(~route)[self.views[0].keep_],
+                np.flatnonzero(route)[self.views[2].keep_],
+            ]
+        )
+        targets = self._members(encoded, y, kept, n_estimators)
         blocks = [v.X_transformed_ for v in self.views]
         for view in self.views:
             del view.X_transformed_
         return self._assemble(x, blocks, fit=True), targets
 
+    def _wide_plan(self, kept, rows):
+        """Map selected numeric columns to member slots, separately for each view."""
+        self.views, self.fill = [], []
+        cols = self.indices.cpu().numpy()
+        categorical = self.mask.cpu().numpy()
+        # Bound the number of float64 cells in temporary transforms.
+        width = max(2, min(512, (1 << 22) // rows))
+        for parity in (0, 1):
+            used = np.unique(cols[parity::2][~categorical[parity::2]])
+            for start in range(0, len(used), width):
+                block = used[start : start + width]
+                slots = []
+                for member in range(parity, len(cols), 2):
+                    dest = np.flatnonzero(np.isin(cols[member], block))
+                    if len(dest):
+                        source = np.searchsorted(block, cols[member, dest])
+                        slots.append((member, source, dest))
+                self.wide_blocks.append((parity, kept[block], slots))
+
+        # Every retained ordinal column is replaced by its member-specific code
+        # in _assemble. Count features stay on the numeric route above.
+        self.wide_codes = []
+        if self.lookup is not None:
+            positions = self.lookup[1].cpu().numpy()
+            for member, mask in enumerate(categorical):
+                dest = np.flatnonzero(mask)
+                if len(dest):
+                    source = np.searchsorted(positions, cols[member, dest])
+                    columns = kept[cols[member, dest]]
+                    self.wide_codes.append((member, columns, source, dest))
+
+    def _wide_transform(self, encoded, *, fit):
+        out = torch.empty(
+            (len(self.indices), len(encoded), self.indices.size(1)),
+            dtype=torch.float32,
+            device=self.device,
+        )
+        for i, (cube, columns, slots) in enumerate(self.wide_blocks):
+            x = torch.as_tensor(
+                np.ascontiguousarray(encoded[:, columns]),
+                device=self.device,
+                dtype=torch.float64,
+            )
+            if cube:
+                x = _cbrt(x)
+            if fit:
+                view = _View(self.device, True).fit(x)
+                if not view.keep_.all():
+                    raise ValueError("A selected feature became constant after transformation")
+                values = view.X_transformed_
+                del view.X_transformed_
+                self.views.append(view)
+                self.fill.append(support_mean(values, use_cpu=False))
+            else:
+                values = self.views[i].transform(x)
+            filled = torch.where(values.isfinite(), values, self.fill[i])
+            for member, source, dest in slots:
+                block = values if member < 4 else filled
+                selected = block[:, source] * self.signs[member, dest]
+                out[member, :, dest] = selected.float()
+
+        for member, columns, source, dest in self.wide_codes:
+            _, _, shifts, table = self.lookup
+            codes = torch.as_tensor(encoded[:, columns], device=self.device, dtype=torch.long)
+            out[member, :, dest] = table[member, codes + shifts[source]].float()
+        return out
+
     def transform(self, encoded):
+        if getattr(self, "wide_blocks", None) is not None:
+            return self._wide_transform(encoded, fit=False)
         x = torch.as_tensor(encoded, device=self.device, dtype=torch.float64)
         route = self.encoder.category_route_
         blocks = [
