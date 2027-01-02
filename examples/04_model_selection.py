@@ -18,7 +18,7 @@ def main() -> None:
     )
 
     search = GridSearchCV(
-        LatticeClassifier(),
+        LatticeClassifier(model_version="1.0"),
         {"n_estimators": [4, 8], "batch_size": [4, 8]},
         scoring="accuracy",
         cv=3,

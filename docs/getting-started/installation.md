@@ -3,6 +3,9 @@
 Lattice is a pure-Python package. Installing it does not download model weights;
 checkpoints are fetched on first use, or supplied explicitly through `model_path`.
 
+Starting with `hachure-lattice` 1.1.0, both estimators download 1.1 weights
+by default. To keep the original weights, set `model_version="1.0"`.
+
 ## Requirements
 
 | Requirement | Minimum | Notes |
@@ -22,7 +25,7 @@ is optional and only applies to Hopper-class GPUs; see
 The distribution is published as `hachure-lattice`; the import name stays `lattice`:
 
 ```bash
-pip install hachure-lattice
+pip install --upgrade "hachure-lattice>=1.1.0"
 ```
 
 !!! note "Why not `lattice`"
@@ -37,7 +40,7 @@ Every version tag publishes the wheel and sdist to PyPI and attaches the same fi
 the matching GitHub Release:
 
 ```bash
-pip install https://github.com/hachure-ai/Lattice/releases/download/v1.0.1/hachure_lattice-1.0.1-py3-none-any.whl
+pip install https://github.com/hachure-ai/Lattice/releases/download/v1.1.0/hachure_lattice-1.1.0-py3-none-any.whl
 ```
 
 ## Install from source
@@ -94,7 +97,7 @@ from lattice import LatticeClassifier, LatticeRegressor
 
 print(version("hachure-lattice"))
 print(torch.__version__, torch.cuda.is_available())
-print(LatticeClassifier().get_params()["n_estimators"])   # 8
+print(LatticeClassifier().get_params()["n_estimators"])   # None selects the recipe at fit time
 ```
 
 A first `fit` triggers the checkpoint download and prints nothing by default. To

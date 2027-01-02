@@ -71,6 +71,8 @@ def predict_ensemble_members(
         raise ValueError("batch_rows must be a positive integer")
 
     check_is_fitted(estimator)
+    if estimator._v11 is not None:
+        raise NotImplementedError("Member predictions require a Lattice 1.0 checkpoint.")
     X = validate_data(estimator, X, reset=False, skip_check_array=True)
     n_rows = _num_samples(X)
     if n_rows == 0:

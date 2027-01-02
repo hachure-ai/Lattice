@@ -2,11 +2,13 @@
 
 import gc
 
+import numpy as np
 import torch
 
 from .._model.kv_cache import KVCacheEntry
 from .._sklearn.adaptive_batching import estimate_memory
 from .._sklearn.cache_residency import available_bytes
+from .._sklearn.regression_inference import quantile_outputs
 from .cache import Cache
 
 MAX_ROWS = 49152
@@ -32,7 +34,7 @@ def memory(model, cols):
 
 
 def build_batch(owner, rows, cols):
-    members = int(owner.n_estimators)
+    members = int(owner.n_estimators_)
     work, kv, fixed = memory(owner, cols)
     if owner.device_.type == "cpu":
         return 1
@@ -49,7 +51,7 @@ def build_batch(owner, rows, cols):
 
 
 def query_chunk(owner, rows, cols, *, reserve=0):
-    members = owner.n_estimators
+    members = owner.n_estimators_
     if owner.device_.type == "cpu":
         return max(1, min(rows, MAX_ROWS // members, MAX_CELLS // (members * cols)))
     work, _, _ = memory(owner, cols)
@@ -115,13 +117,13 @@ def _build(owner, x, y, batch):
     host = None
     offload = owner.device_.type == "cuda" and owner.kv_cache_device == "cpu"
     with owner._autocast():
-        for i in range(0, owner.n_estimators, batch):
+        for i in range(0, owner.n_estimators_, batch):
             s = slice(i, i + batch)
             c = Cache()
             owner.model_(x[s], y[s], owner.ensemble_.mask[s], cache=c)
             if offload:
                 if host is None:
-                    host = c.allocate_host(owner.n_estimators)
+                    host = c.allocate_host(owner.n_estimators_)
                 host.copy_batch(i, c)
                 del c
             else:
@@ -129,11 +131,11 @@ def _build(owner, x, y, batch):
     if host is not None:
         torch.cuda.current_stream(owner.device_).synchronize()
         return host.freeze()
-    return join(collected, batch, owner.n_estimators)
+    return join(collected, batch, owner.n_estimators_)
 
 
 def build(owner, x, y):
-    assert x.shape[0] == y.shape[0] == owner.n_estimators
+    assert x.shape[0] == y.shape[0] == owner.n_estimators_
     width = x.shape[-1]
     batch = build_batch(owner, x.shape[1], width)
     while True:
@@ -149,7 +151,7 @@ def build(owner, x, y):
     return combined
 
 
-def predict(owner, encoded, *, return_logits=False, cache=None, chunk=None):
+def predict(owner, encoded, *, return_logits=False, cache=None, chunk=None, keys=None, alphas=None):
     # Without KV, each query chunk would repeat all training-row computations.
     if chunk is None:
         chunk = len(encoded)
@@ -159,15 +161,25 @@ def predict(owner, encoded, *, return_logits=False, cache=None, chunk=None):
     i = 0
     while i < len(encoded):
         try:
-            out = owner._chunk(encoded[i : i + chunk], return_logits=return_logits, cache=cache)
+            block = encoded[i : i + chunk]
+            out = owner._chunk(block, return_logits=return_logits, cache=cache)
+            if keys is not None:
+                # Reduce each grid before retaining the next chunk on the device.
+                out = quantile_outputs(owner.model_, out, keys, alphas)
         except torch.cuda.OutOfMemoryError:
+            out = None
             if chunk == 1:
                 raise
             chunk //= 2
         else:
             output.append(out)
-            i += len(out)
+            i += len(block)
             continue
         gc.collect()
         torch.cuda.empty_cache()
+    if keys is not None:
+        results = output[0] if len(output) == 1 else {
+            key: np.concatenate([part[key] for part in output]) for key in keys
+        }
+        return results[keys[0]] if len(keys) == 1 else results
     return torch.cat(output).cpu().numpy()

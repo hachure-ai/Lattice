@@ -13,15 +13,16 @@ units. Like the classifier, `fit` only prepares the support set; no weights chan
 
 ## Constructor reference
 
-The table describes the default Lattice 1.0 weights. To use a local 1.1 file,
-pass `model_path="default/reg.ckpt"` or `model_path="tiny/reg.ckpt"`.
-The regressor detects the size from the weights and uses eight members with
-automatic batching on CPU or CUDA. Lattice 1.1 currently supports mean predictions
-only. Use 1.0 for the quantile and prediction interval examples below.
+The default download is 1.1 Small with eight members. For Tiny, use
+`model_size="tiny"` for four members or add `n_estimators=8` for eight.
+Both sizes support all outputs below with and without a KV cache.
+Select `model_version="1.0"` for configurable preprocessing, manual batching,
+offloading or fine-tuning. Local checkpoints are detected automatically.
 
 | Parameter | Default | What it does |
 | --- | --- | --- |
-| `n_estimators` | `8` | number of ensemble members |
+| `model_version` | `"auto"` | detect local weights or download 1.1 |
+| `n_estimators` | `None` | 4 for 1.1 Tiny, 8 otherwise |
 | `norm_methods` | `None` | preprocessing branches; `None` selects the Lattice recipe |
 | `preprocessing` | `"auto"` | `"auto"`, `"lattice"` or `"legacy"` |
 | `ensemble_mode` | `"global"` | permutation pairs are drawn before branch assignment |
@@ -65,7 +66,7 @@ q10, q90 = reg.predict(X_test, output_type="quantiles", alphas=[0.1, 0.9]).T
 | `"mean"` | `(n_samples,)` | mean over the predicted quantile grid |
 | `"median"` | `(n_samples,)` | the 0.5 quantile of the predicted distribution |
 | `"quantiles"` | `(n_samples, len(alphas))` | requested levels, interpolated from the distribution |
-| `"raw_quantiles"` | `(n_samples, n_levels)` | the model's raw quantile outputs, before resampling |
+| `"raw_quantiles"` | `(n_samples, n_levels)` | the aggregated grid before interpolation |
 | `"variance"` | `(n_samples,)` | variance across the quantile grid |
 
 `alphas` defaults to `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]` and the returned
@@ -78,12 +79,23 @@ out["mean"].shape          # (n_test,)
 out["quantiles"].shape     # (n_test, 3)
 ```
 
-Prediction intervals are formed by subtracting two quantile columns; nothing extra
-is needed:
+Use the lower and upper quantiles as interval endpoints. Their difference is
+the interval width. For a central 90% prediction interval, use the following levels.
 
 ```python
 low, high = reg.predict(X_test, output_type="quantiles", alphas=[0.05, 0.95]).T
 width = high - low
+```
+
+For split conformal calibration, reserve labeled calibration rows that were
+excluded from fitting. The wrapper returns a two-column array of lower and
+upper bounds.
+
+```python
+from lattice.prediction.conformal import ConformalRegressor
+
+calibrated = ConformalRegressor(reg, coverage=0.9).calibrate(X_cal, y_cal)
+bounds = calibrated.predict_interval(X_test)
 ```
 
 !!! tip "Intervals are approximate"
@@ -94,16 +106,14 @@ width = high - low
 
 ## Ensemble behaviour
 
-Regression ensembles combine normalization and feature-shuffle views only; there is
-no label axis. In the Lattice preprocessing path, each member's target transform is
-inverted, the member quantiles are sorted, the extremes are trimmed (20% of members
-at each end, so one member out of eight) and the survivors are averaged. That trim is
-what keeps a single badly scaled member from widening the whole interval.
+The standard 1.0 and 1.1 recipes first undo each member's target sign and
+standardization, then sort its 999 values in ascending order. At each level
+they discard `floor(0.2 × members)` values from each end and average the
+rest. Eight members contribute the middle six. Four contribute all four.
 
-`n_estimators` is an upper bound. Datasets with very few features produce fewer
-distinct views, and the effective ensemble size shrinks accordingly. This is visible
-in the KV cache: `model_kv_cache_` is keyed by normalization method, and members
-that collapse to the same view share a cache entry.
+Earlier 1.1 builds averaged all outputs directly. The trimmed eight-member
+mean can therefore change. The point prediction now equals the mean of
+the returned grid up to floating-point rounding.
 
 ## Choosing between mean and median
 
@@ -136,6 +146,6 @@ between `fit` and `predict`, or at a label leak.
 - **One-dimensional `X` is rejected.** Reshape `(n,)` to `(n, 1)`.
 - **`alphas` only applies to `"quantiles"`.** It is ignored for `"mean"`,
   `"median"`, `"variance"` and `"raw_quantiles"`.
-- **A list `output_type` returns a dict**, even when it contains a single key.
+- **A single requested output returns an array**, including a one-element list. Multiple outputs return a dictionary.
 - **Do not scale `y` yourself.** The estimator standardizes internally and returns
   predictions on the scale you passed in.

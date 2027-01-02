@@ -81,8 +81,8 @@ def predict_lattice(estimator, X, feature_mask=None, *, return_logits=False):
         # Bound member outputs plus transformed feature views. Internal forward
         # batching separately reserves memory for activations and cache staging.
         bytes_per_row = (
-            estimator.n_estimators * estimator.n_classes_ * 4 * 4
-            + min(2 * X.shape[1], 500) * (estimator.n_estimators + 8) * 8
+            estimator.n_estimators_ * estimator.n_classes_ * 4 * 4
+            + min(2 * X.shape[1], 500) * (estimator.n_estimators_ + 8) * 8
         )
         rows = max(1, min(rows, free // 4 // max(1, bytes_per_row)))
     results = []

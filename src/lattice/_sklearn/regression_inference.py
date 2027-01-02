@@ -88,7 +88,7 @@ def predict_lattice(estimator, X, keys, alphas, feature_mask=None):
             estimator.device_
         ) - torch.cuda.memory_allocated(estimator.device_)
         # Reserve space for all members plus sorting/concatenation temporaries.
-        bytes_per_row = estimator.n_estimators * estimator.model_.num_quantiles * 4 * 8
+        bytes_per_row = estimator.n_estimators_ * estimator.model_.num_quantiles * 4 * 8
         rows = max(1, min(rows, free // 4 // bytes_per_row))
     results = {key: [] for key in keys}
     start = 0

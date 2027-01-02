@@ -38,8 +38,9 @@ print(clf.model_path_)                     # resolved checkpoint file
 print(clf.model_config_)                   # architecture metadata
 ```
 
-The published checkpoints are pinned at revision `v1.0.1`, so a report that names the
-revision is reproducible.
+Record `clf.model_version_` and `clf.n_estimators_` as well. Lattice 1.0 uses
+Hub revision `v1.0.1`. The 1.1 downloads use separate pinned revisions for
+Small and Tiny. For local weights, include the file checksum.
 
 ## License of what you cite
 

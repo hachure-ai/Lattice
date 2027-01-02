@@ -8,7 +8,7 @@ short, while leaving the actual optimization loop to you.
 from lattice import LatticeRegressor
 from lattice.evaluate.optimization import expected_improvement
 
-reg = LatticeRegressor(kv_cache=True, n_estimators=2, device="cpu")
+reg = LatticeRegressor(kv_cache=True, model_size="tiny", device="cpu")
 reg.fit(X_observed, y_observed)
 
 scores = expected_improvement(reg, candidates, best_value=float(y_observed.min()))
@@ -55,7 +55,7 @@ y = objective(X)
 candidates = np.linspace(-0.93, 0.93, 64)[:, None]
 
 reg = LatticeRegressor(
-    model_size="tiny", n_estimators=2, device="cpu", n_jobs=2, kv_cache=True
+    model_size="tiny", device="cpu", n_jobs=2, kv_cache=True
 )
 
 for step in range(1, 4):

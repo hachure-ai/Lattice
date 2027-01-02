@@ -1,7 +1,7 @@
 """Lattice 1.1 single-target estimators with Hub or local checkpoints.
 
 The top-level estimators select this implementation for 1.1 checkpoints.
-Tiny can also use the first four members of the eight-member recipe.
+Tiny defaults to the first four members of the eight-member recipe.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from sklearn.utils.validation import (
 from ._model.class_partition import group_bounds
 from ._sklearn.base import _download_checkpoint, _torch_load_checkpoint
 from ._sklearn.checkpoint import checkpoint_version, v11_size
+from ._sklearn.regression_inference import aggregate_quantiles
 from ._sklearn.sklearn_utils import validate_data
 from ._v11 import batching
 from ._v11.many_class import NATIVE_CLASSES
@@ -57,7 +58,7 @@ class _Estimator(BaseEstimator):
         kv_cache_device: str = "auto",
         categorical_indices: list[int] | None = None,
         random_state: int = 0,
-        n_estimators: int = MEMBERS,
+        n_estimators: int | None = None,
     ):
         self.model_path = model_path
         self.model_size = model_size
@@ -67,6 +68,11 @@ class _Estimator(BaseEstimator):
         self.categorical_indices = categorical_indices
         self.random_state = random_state
         self.n_estimators = n_estimators
+
+    def __setstate__(self, state):
+        if "is_fitted_" in state and "n_estimators_" not in state:
+            state["n_estimators_"] = state.get("n_estimators", MEMBERS)
+        super().__setstate__(state)
 
     def _load_model(self):
         if self.model_path is None:
@@ -105,14 +111,15 @@ class _Estimator(BaseEstimator):
 
     @torch.inference_mode()
     def _fit(self, X, y, *, owner=None):
-        for key in ("is_fitted_", "model_", "ensemble_", "cache_", "support_"):
+        for key in ("is_fitted_", "n_estimators_", "model_", "ensemble_", "cache_", "support_"):
             self.__dict__.pop(key, None)
         if self.model_size not in ("small", "tiny"):
             raise ValueError("model_size must be 'small' or 'tiny'")
-        if not isinstance(self.n_estimators, (int, np.integer)) or not (
-            self.n_estimators == MEMBERS or (self.model_size == "tiny" and self.n_estimators == 4)
-        ):
+        allowed = (4, MEMBERS) if self.model_size == "tiny" else (MEMBERS,)
+        members = allowed[0] if self.n_estimators is None else self.n_estimators
+        if not isinstance(members, (int, np.integer)) or members not in allowed:
             raise ValueError("n_estimators must be 8, or 4 for Tiny")
+        self.n_estimators_ = members
         if self.kv_cache_device not in ("auto", "cpu"):
             raise ValueError("kv_cache_device must be 'auto' or 'cpu'")
         if not isinstance(self.kv_cache, bool):
@@ -182,7 +189,7 @@ class _Estimator(BaseEstimator):
             self.device_,
             diversify=diversify,
         )
-        x, targets = self.ensemble_.fit_transform(X, labels, n_estimators=self.n_estimators)
+        x, targets = self.ensemble_.fit_transform(X, labels, n_estimators=self.n_estimators_)
         self.cache_ = None
         if self.kv_cache:
             self.cache_ = batching.build(self, x, targets)
@@ -254,7 +261,7 @@ class _Estimator(BaseEstimator):
         with self._autocast():
             if self.cache_ is not None:
                 dtype = torch.long if self._classification else torch.float32
-                y = x.new_empty((self.n_estimators, 0), dtype=dtype)
+                y = x.new_empty((self.n_estimators_, 0), dtype=dtype)
                 out = self.model_(x, y, g.mask, cache=self.cache_ if cache is None else cache)
             else:
                 context, y = self.support_[:2]
@@ -263,7 +270,7 @@ class _Estimator(BaseEstimator):
                     self, context.size(1) + len(encoded), x.size(-1)
                 )
                 parts = []
-                for i in range(0, self.n_estimators, batch):
+                for i in range(0, self.n_estimators_, batch):
                     sl = slice(i, i + batch)
                     inputs = torch.cat([context[sl], x[sl]], dim=1)
                     k = len(self.classes_) if self._classification else 0
@@ -279,12 +286,10 @@ class _Estimator(BaseEstimator):
             )
             logits = aligned.mean(0)
             return logits if return_logits else logits.softmax(-1)
-        values = out.float().mul_(g.labels[:, None, None])
-        values.mul_(float(self.scaler_.scale_[0])).add_(float(self.scaler_.mean_[0]))
-        return values.mean((0, 2))
+        return aggregate_quantiles(out, g.labels, self.scaler_.scale_[0], self.scaler_.mean_[0])
 
     @torch.inference_mode()
-    def _predict(self, X, *, return_logits=False):
+    def _predict(self, X, *, return_logits=False, keys=None, alphas=None):
         check_is_fitted(self, "is_fitted_")
         if not hasattr(X, "shape"):
             X = np.asarray(X)
@@ -297,7 +302,9 @@ class _Estimator(BaseEstimator):
         else:
             self._stage_context()
         encoded = self.ensemble_.encoder.transform(X)
-        return batching.predict(self, encoded, return_logits=return_logits, cache=cache, chunk=chunk)
+        return batching.predict(
+            self, encoded, return_logits=return_logits, cache=cache, chunk=chunk, keys=keys, alphas=alphas
+        )
 
 
 class LatticeClassifier(ClassifierMixin, _Estimator):
@@ -316,10 +323,13 @@ class LatticeClassifier(ClassifierMixin, _Estimator):
 
 
 class LatticeRegressor(RegressorMixin, _Estimator):
-    """Lattice 1.1 mean regressor with optional local weights."""
+    """Lattice 1.1 distributional regressor with optional local weights."""
 
     _classification = False
 
-    def predict(self, X):
-        """Return one mean prediction per input row in the original units."""
-        return self._predict(X)
+    def predict(self, X, output_type="mean", alphas=None):
+        """Return the same target-scale statistics as the public LatticeRegressor."""
+        keys = [output_type] if isinstance(output_type, str) else list(output_type)
+        if not keys or not set(keys) <= {"mean", "median", "variance", "raw_quantiles", "quantiles"}:
+            raise ValueError("Invalid regression output_type")
+        return self._predict(X, keys=keys, alphas=alphas)

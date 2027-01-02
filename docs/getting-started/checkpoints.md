@@ -1,10 +1,22 @@
 # Checkpoints
 
 Both sizes use `cls.ckpt` for classification and `reg.ckpt` for regression.
-The estimators download revision `v1.0.1` from Hugging Face by default.
+Both estimators default to 1.1. Both versions support [quantiles and intervals](../guide/regression.md#quantiles-and-prediction-intervals).
 ModelScope hosts the same 1.0 weights in one repository.
 
 ## Select a release
+
+| Checkpoint | Default members | Supported counts |
+| --- | ---: | --- |
+| 1.1 Small (`model_size="default"`) | 8 | 8 |
+| 1.1 Tiny (`model_size="tiny"`) | 4 | 4 or 8 |
+| 1.0, either size | 8 | Any positive integer |
+
+With `n_estimators=None`, the estimator chooses the count at fit time, including
+for a local 1.1 checkpoint whose size is detected from its weights. Check
+`model_version_` and `n_estimators_` after fitting. Tiny uses the first four
+members of the same eight-member ensemble. Set `n_estimators=8` to reproduce
+the previous 1.1 Tiny recipe.
 
 Set `model_version="1.1"` to use [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
 or [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1).
@@ -14,7 +26,10 @@ the checkpoint under `v1.1/` from the same pinned revision.
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
 
-clf = LatticeClassifier(model_version="1.1")
+clf = LatticeClassifier()
+tiny = LatticeClassifier(model_size="tiny")
+tiny8 = LatticeClassifier(model_size="tiny", n_estimators=8)
+original = LatticeClassifier(model_version="1.0")
 reg = LatticeRegressor(model_version="1.1", model_size="tiny")
 ```
 
@@ -32,8 +47,8 @@ an explicit version checks that it matches the file.
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
 
-small_clf = LatticeClassifier(model_size="tiny")   # ~40 MB download
-full_reg = LatticeRegressor(model_size="default")  # ~150 MB download
+small_clf = LatticeClassifier(model_version="1.0", model_size="tiny")   # ~40 MB download
+full_reg = LatticeRegressor(model_version="1.0", model_size="default")  # ~150 MB download
 ```
 
 ## Which 1.0 size should I use?
