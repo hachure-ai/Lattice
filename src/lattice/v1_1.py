@@ -301,7 +301,7 @@ class _Estimator(BaseEstimator):
             cache, chunk = batching.stage_host_cache(self, len(X))
         else:
             self._stage_context()
-        encoded = self.ensemble_.encoder.transform(X)
+        encoded = self.ensemble_.encode(X)
         return batching.predict(
             self, encoded, return_logits=return_logits, cache=cache, chunk=chunk, keys=keys, alphas=alphas
         )
