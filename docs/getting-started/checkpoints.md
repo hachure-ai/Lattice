@@ -2,7 +2,7 @@
 
 Both sizes use `cls.ckpt` for classification and `reg.ckpt` for regression.
 Both estimators default to 1.1. Both versions support [quantiles and intervals](../guide/regression.md#quantiles-and-prediction-intervals).
-ModelScope hosts the same 1.0 weights in one repository.
+ModelScope hosts the 1.1 and 1.0 weights in one repository.
 
 ## Select a release
 
@@ -22,6 +22,10 @@ Set `model_version="1.1"` to use [Small](https://huggingface.co/hachure-ai/Latti
 or [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1).
 Each download uses the task entry in the repository's `config.json` and
 the checkpoint under `v1.1/` from the same pinned revision.
+The same 1.1 files are also available on ModelScope in
+[v1.1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1.1-small)
+and [v1.1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1.1-tiny);
+pass the downloaded file through `model_path`.
 
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
@@ -37,12 +41,16 @@ With `model_path`, the estimator reads a local file without contacting the
 Hub. The default `model_version="auto"` detects the file's version. Setting
 an explicit version checks that it matches the file.
 
-## Lattice 1.0 weights
+## Weight locations
 
 | Model | Parameters | `model_size` | Hugging Face | ModelScope |
 | --- | ---: | --- | --- | --- |
-| Lattice | ~38M | `"default"` | [hachure-ai/Lattice](https://huggingface.co/hachure-ai/Lattice) | [v1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-small) |
-| Lattice-tiny | ~10M | `"tiny"` | [hachure-ai/Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | [v1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-tiny) |
+| Lattice 1.1 | ~38M | `"default"` | [v1.1](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1) | [v1.1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1.1-small) |
+| Lattice-tiny 1.1 | ~10M | `"tiny"` | [v1.1](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1) | [v1.1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1.1-tiny) |
+| Lattice 1.0 | ~38M | `"default"` | [hachure-ai/Lattice](https://huggingface.co/hachure-ai/Lattice) | [v1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-small) |
+| Lattice-tiny 1.0 | ~10M | `"tiny"` | [hachure-ai/Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | [v1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-tiny) |
+
+To use the previous 1.0 weights, set `model_version="1.0"`:
 
 ```python
 from lattice import LatticeClassifier, LatticeRegressor
@@ -83,13 +91,15 @@ is self-describing.
 
 Choose the folder above and download the file for your task, or install
 `modelscope` with `python -m pip install modelscope` and use its Python client.
-This example downloads only the smaller classification checkpoint.
+The 1.1 weights are in `v1.1-small/` and `v1.1-tiny/`; the 1.0 weights remain in
+`v1-small/` and `v1-tiny/`. This example downloads only the smaller 1.1
+classification checkpoint.
 
 ```python
 from modelscope.hub.file_download import model_file_download
 from lattice import LatticeClassifier
 
-path = model_file_download(model_id="hachure-ai/Lattice", file_path="v1-tiny/cls.ckpt")
+path = model_file_download(model_id="hachure-ai/Lattice", file_path="v1.1-tiny/cls.ckpt")
 clf = LatticeClassifier(model_path=path)
 ```
 
