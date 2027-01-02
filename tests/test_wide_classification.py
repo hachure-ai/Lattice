@@ -109,3 +109,44 @@ def test_adaptive_workspace():
     assert _prefer_selected(85000, 22000, 8, free)
     assert _block_width(2500, free) >= 2000
     assert _block_width(85000, 1 << 30) < _block_width(85000, free) < 500
+
+
+@pytest.mark.parametrize("kept", [0, 1, 499, 500, 501])
+def test_wide_retained_boundary(monkeypatch, kept):
+    device = torch.device("cpu")
+    x = np.random.default_rng(18).standard_normal((89, 1200), dtype=np.float32)
+    x[:80, kept:] = 1
+    x[:80, kept::2] = np.nan
+    x[::7, :kept:3] = np.nan
+    y = np.arange(80) % 3
+    ref = Ensemble(True, [], 42, device, diversify=True)
+    support, target = ref.fit_transform(x[:80], y)
+    query = ref.transform(ref.encode(x[80:]))
+
+    monkeypatch.setattr(Ensemble, "_use_wide", lambda self, rows, members: True)
+    plan = Ensemble(True, [], 42, device, diversify=True)
+    values, labels = plan.fit_transform(x[:80], y)
+    assert plan.wide_blocks is not None
+    assert len(plan.positions) == kept
+    assert torch.equal(labels, target)
+    restored = pickle.loads(pickle.dumps(plan))
+    actual = restored.transform(restored.encode(x[80:]))
+    torch.testing.assert_close(values, support, rtol=0, atol=1e-14, equal_nan=True)
+    torch.testing.assert_close(actual, query, rtol=0, atol=1e-14, equal_nan=True)
+
+
+def test_wide_workspace_respects_allocator_limit(monkeypatch):
+    from types import SimpleNamespace
+
+    from lattice._v11.preprocessing import MEM_LIMIT, _available_workspace
+
+    monkeypatch.setattr(torch.cuda, "current_device", lambda: 0)
+    props = SimpleNamespace(total_memory=64 << 30)
+    monkeypatch.setattr(torch.cuda, "get_device_properties", lambda device: props)
+    monkeypatch.setattr(torch.cuda, "mem_get_info", lambda device: (60 << 30, 64 << 30))
+    monkeypatch.setattr(torch.cuda, "memory_reserved", lambda device: 2 << 30)
+    monkeypatch.setattr(torch.cuda, "memory_allocated", lambda device: 1 << 30)
+    monkeypatch.setattr(torch.cuda, "get_per_process_memory_fraction", lambda device: 1 / 32)
+    assert _available_workspace(torch.device("cuda")) == 1 << 30
+    monkeypatch.setattr(torch.cuda, "get_per_process_memory_fraction", lambda device: 1.0)
+    assert _available_workspace(torch.device("cuda:0")) == MEM_LIMIT - (1 << 30)
