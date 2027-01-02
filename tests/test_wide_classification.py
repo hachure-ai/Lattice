@@ -48,11 +48,14 @@ def test_wide_recipe(monkeypatch, members, seed, kind):
 
     # Exercise the CUDA planning and gathering logic on CPU-only CI too.
     with monkeypatch.context() as patch:
-        patch.setattr(Ensemble, "_use_wide", lambda self: True)
+        patch.setattr(Ensemble, "_use_wide", lambda self, rows, members: True)
+        if members == 4:
+            patch.setattr("lattice._v11.preprocessing._block_width", lambda rows, free: 125)
         plan = Ensemble(True, cats, seed, device, diversify=bool(seed))
         actual, labels = plan.fit_transform(x[:128], y, n_estimators=members)
     assert plan.wide_blocks is not None
     assert plan.positions == ref.positions
+    assert len(plan.code_columns) == plan.indices[plan.mask].unique().numel()
     for attr in ("indices", "signs", "mask", "labels"):
         assert torch.equal(getattr(plan, attr), getattr(ref, attr))
     assert torch.equal(labels, target)
@@ -60,6 +63,8 @@ def test_wide_recipe(monkeypatch, members, seed, kind):
         used = plan.indices[parity::2][~plan.mask[parity::2]]
         widths = [len(cols) for view, cols, _ in plan.wide_blocks if view == parity]
         assert sum(widths) == len(used.unique())
+        if members == 4 and widths:
+            assert max(widths) <= 125
     restored = pickle.loads(pickle.dumps(plan))
     restored.to(device)
     predicted = restored.transform(restored.encode(x[128:]))
@@ -86,8 +91,21 @@ def test_wide_probabilities(monkeypatch, tmp_path, kv):
     )
     y = np.arange(128) % 5
     with monkeypatch.context() as patch:
-        patch.setattr(Ensemble, "_use_wide", lambda self: False)
+        patch.setattr(Ensemble, "_use_wide", lambda self, rows, members: False)
         expected = model.fit(data[:128], y).predict_proba(data[128:])
+    monkeypatch.setattr(Ensemble, "_use_wide", lambda self, rows, members: True)
     actual = model.fit(data[:128], y).predict_proba(data[128:])
     assert model.ensemble_.wide_blocks is not None
     np.testing.assert_array_equal(actual, expected)
+
+
+def test_adaptive_workspace():
+    from lattice._v11.preprocessing import _block_width, _prefer_selected
+
+    free = 32 << 30
+    assert not _prefer_selected(2500, 1776, 8, free)
+    assert _prefer_selected(2500, 1776, 4, free)
+    assert _prefer_selected(2500, 1776, 8, 1 << 30)
+    assert _prefer_selected(85000, 22000, 8, free)
+    assert _block_width(2500, free) >= 2000
+    assert _block_width(85000, 1 << 30) < _block_width(85000, free) < 500

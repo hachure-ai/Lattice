@@ -15,6 +15,29 @@ MEMBERS = 8
 CLASSIFICATION_LIMIT = 500
 
 
+def _prefer_selected(rows, width, members, free_bytes):
+    # Estimate the union before scanning the table or consuming any RNG.
+    # Members are correlated, so this is only a cost estimate.
+    coverage = 1 - (1 - CLASSIFICATION_LIMIT / width) ** members
+    # Include simultaneous float64 views, clipping temporaries and member codes.
+    return coverage < 0.9 or rows * width * 192 > free_bytes // 2
+
+
+def _block_width(rows, free_bytes):
+    # Allow ~16 float64 temporaries per cell. Leave room for member outputs,
+    # cached contexts and the forward pass even on otherwise idle devices.
+    budget = min(1 << 30, free_bytes // 4)
+    return max(2, budget // (128 * rows))
+
+
+def _gather_columns(encoded, columns):
+    # np.take processes C-order rows directly, but would first copy the
+    # entire table for strided inputs. In that case copy just this block.
+    if encoded.flags.c_contiguous:
+        return np.take(encoded, columns, axis=1)
+    return np.ascontiguousarray(encoded[:, columns])
+
+
 def _retained(encoded, route):
     """Reproduce LatticeNumericView.fit before allocating any device views."""
     different = np.zeros(encoded.shape[1], dtype=bool)
@@ -199,11 +222,15 @@ class Ensemble:
             targets = targets[:n_estimators]
         return targets
 
-    def _use_wide(self):
+    def _use_wide(self, rows, members):
         return (
             self.classification
             and self.device.type == "cuda"
             and len(self.encoder.category_route_) > CLASSIFICATION_LIMIT
+            and _prefer_selected(
+                rows, len(self.encoder.category_route_), members,
+                torch.cuda.mem_get_info(self.device)[0],
+            )
         )
 
     def encode(self, X):
@@ -224,7 +251,7 @@ class Ensemble:
     def fit_transform(self, X, y, *, n_estimators=MEMBERS):
         self.encoder.fit(X)
         route = self.encoder.category_route_
-        wide = self._use_wide() and len(X) > 1
+        wide = len(X) > 1 and self._use_wide(len(X), n_estimators)
         self.wide_blocks = [] if wide else None
         encoded = self.encode(X)
         if wide:
@@ -257,8 +284,8 @@ class Ensemble:
         self.views, self.fill = [], []
         cols = self.indices.cpu().numpy()
         categorical = self.mask.cpu().numpy()
-        # Bound the number of float64 cells in temporary transforms.
-        width = max(2, min(512, (1 << 22) // rows))
+        free = torch.cuda.mem_get_info(self.device)[0] if self.device.type == "cuda" else 1 << 32
+        width = _block_width(rows, free)
         for parity in (0, 1):
             used = np.unique(cols[parity::2][~categorical[parity::2]])
             for start in range(0, len(used), width):
@@ -274,14 +301,16 @@ class Ensemble:
         # Every retained ordinal column is replaced by its member-specific code
         # in _assemble. Count features stay on the numeric route above.
         self.wide_codes = []
-        if self.lookup is not None:
+        used = np.unique(cols[categorical])
+        self.code_columns = kept[used]
+        if len(used):
             positions = self.lookup[1].cpu().numpy()
             for member, mask in enumerate(categorical):
                 dest = np.flatnonzero(mask)
                 if len(dest):
                     source = np.searchsorted(positions, cols[member, dest])
-                    columns = kept[cols[member, dest]]
-                    self.wide_codes.append((member, columns, source, dest))
+                    gather = np.searchsorted(used, cols[member, dest])
+                    self.wide_codes.append((member, gather, source, dest))
 
     def _wide_transform(self, encoded, *, fit):
         out = torch.empty(
@@ -291,7 +320,7 @@ class Ensemble:
         )
         for i, (cube, columns, slots) in enumerate(self.wide_blocks):
             x = torch.as_tensor(
-                np.ascontiguousarray(encoded[:, columns]),
+                _gather_columns(encoded, columns),
                 device=self.device,
                 dtype=torch.float64,
             )
@@ -313,10 +342,17 @@ class Ensemble:
                 selected = block[:, source] * self.signs[member, dest]
                 out[member, :, dest] = selected.float()
 
-        for member, columns, source, dest in self.wide_codes:
+        if self.wide_codes:
+            # Transfer each selected ordinal column once, then gather on device.
             _, _, shifts, table = self.lookup
-            codes = torch.as_tensor(encoded[:, columns], device=self.device, dtype=torch.long)
-            out[member, :, dest] = table[member, codes + shifts[source]].float()
+            codes = torch.as_tensor(
+                _gather_columns(encoded, self.code_columns),
+                device=self.device,
+                dtype=torch.long,
+            )
+            for member, gather, source, dest in self.wide_codes:
+                indices = codes[:, gather] + shifts[source]
+                out[member, :, dest] = table[member, indices].float()
         return out
 
     def transform(self, encoded):
