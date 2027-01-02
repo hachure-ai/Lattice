@@ -1,3 +1,5 @@
+> **TabBioMed benchmark branch** based on Lattice 1.1.2. See [TabBioMed setup](TABBIOMED.md) for installation, evaluation settings and memory requirements.
+
 <p align="center">
   <a href="https://hachure-lattice.readthedocs.io/en/latest/">
     <img src="https://raw.githubusercontent.com/hachure-ai/Lattice/main/docs/assets/lattice-banner.svg" width="100%" alt="Lattice — Tabular foundation models">

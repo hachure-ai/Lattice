@@ -12,6 +12,7 @@ from torch.nn import Embedding, Linear, ModuleList, Parameter
 from .block import LatticeBlock
 from .cache import Cache
 from .cell_embedding import CellEmbedding
+from .staged import needs_staging, staged_forward
 from .many_class import embed_targets
 from .nn import (
     GatedLogScale,
@@ -126,6 +127,19 @@ class RowEmbedding(torch.nn.Module):
         recording = cache is not None and cache.is_recording
         replay = cache is not None and cache.is_replaying
         inplace = not torch.is_grad_enabled() and train_size is None
+
+        if (
+            inplace
+            and cache is None
+            and self.y_emb is None
+            and num_columns is None
+            and batch == [1]
+            and x.is_cuda
+            and torch.is_autocast_enabled("cuda")
+            and torch.get_autocast_dtype("cuda") == torch.bfloat16
+            and needs_staging(rows, columns, tokens, self.channels)
+        ):
+            return staged_forward(self, x, y, categorical_mask)
 
         # A single allocation backs both views. During autograd keep each layer's inputs.
         if inplace:
