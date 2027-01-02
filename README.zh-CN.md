@@ -123,7 +123,9 @@ print(reg.predict(X_test[:3], output_type="quantiles", alphas=[0.1, 0.9]))
 
 未指定本地权重时，分类和回归都默认下载 **1.1**。如需使用旧版权重，请设置 `model_version="1.0"`。
 1.1 提供 [Small](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1)
-或 [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1) 的分类或回归权重。
+或 [Tiny](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1) 的分类或回归权重；
+魔搭社区（ModelScope）的 [v1.1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1.1-small)
+和 [v1.1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1.1-tiny) 目录提供相同的 1.1 权重。
 
 以下示例假设你已经准备好训练特征 `X_train`、测试特征 `X_test`，以及对应的分类标签 `y_class` 和回归目标 `y_numeric`。
 
@@ -190,16 +192,19 @@ low, high = out["quantiles"].T
 
 ## 模型权重
 
-下表列出 **Lattice 1.0** 的权重。魔搭社区（ModelScope）提供的文件与 Hugging Face 上 `v1.0.1` 版本的文件相同。
-如需 **Lattice 1.1**，请参阅上方的[版本选择说明](#选择模型版本)。
+下表列出 **Lattice 1.1** 和 **Lattice 1.0** 的权重，以及 Hugging Face 与魔搭社区（ModelScope）的对应目录。
+魔搭社区目录中的文件与 Hugging Face 对应版本的文件相同。
 
 | 模型 | 参数量 | `model_size` | 分类 | 回归 | ModelScope |
 | --- | ---: | --- | --- | --- | --- |
-| [Lattice](https://huggingface.co/hachure-ai/Lattice) | 约 3,800 万 | `"default"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/reg.ckpt) | [v1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-small) |
-| [Lattice-tiny](https://huggingface.co/hachure-ai/Lattice-tiny) | 约 1,000 万 | `"tiny"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/reg.ckpt) | [v1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-tiny) |
+| [Lattice 1.1](https://huggingface.co/hachure-ai/Lattice/tree/main/v1.1) | 约 3,800 万 | `"default"` | [v1.1/cls.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/main/v1.1/cls.ckpt) | [v1.1/reg.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/main/v1.1/reg.ckpt) | [v1.1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1.1-small) |
+| [Lattice-tiny 1.1](https://huggingface.co/hachure-ai/Lattice-tiny/tree/main/v1.1) | 约 1,000 万 | `"tiny"` | [v1.1/cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/main/v1.1/cls.ckpt) | [v1.1/reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/main/v1.1/reg.ckpt) | [v1.1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1.1-tiny) |
+| [Lattice 1.0](https://huggingface.co/hachure-ai/Lattice/tree/v1.0.1) | 约 3,800 万 | `"default"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice/blob/v1.0.1/reg.ckpt) | [v1-small](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-small) |
+| [Lattice-tiny 1.0](https://huggingface.co/hachure-ai/Lattice-tiny/tree/v1.0.1) | 约 1,000 万 | `"tiny"` | [cls.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/cls.ckpt) | [reg.ckpt](https://huggingface.co/hachure-ai/Lattice-tiny/blob/v1.0.1/reg.ckpt) | [v1-tiny](https://modelscope.cn/models/hachure-ai/Lattice/tree/master/v1-tiny) |
 
-分类任务下载 `cls.ckpt`，回归任务下载 `reg.ckpt`。例如，将 1.0 分类模型保存到 `v1-small/` 目录后，
-即可用 `LatticeClassifier(model_path="v1-small/cls.ckpt")` 加载。每个 1.0 权重文件都包含模型架构信息。
+分类任务下载 `cls.ckpt`，回归任务下载 `reg.ckpt`。例如，将 1.1 分类模型保存到 `v1.1-small/` 目录后，
+即可用 `LatticeClassifier(model_path="v1.1-small/cls.ckpt")` 加载；1.0 分类模型对应 `v1-small/cls.ckpt`。
+每个权重文件都包含模型架构信息。
 
 ## 扩展功能
 
